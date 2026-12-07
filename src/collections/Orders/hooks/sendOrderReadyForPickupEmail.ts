@@ -9,10 +9,7 @@ import OrderReadyForPickupEmail from 'emails/order-ready-for-pickup'
 
 export const SKIP_PICKUP_READY_EMAIL_CONTEXT = 'skipPickupReadyEmail'
 
-export const sendOrderReadyForPickupEmail: CollectionAfterChangeHook = async ({
-  doc,
-  req,
-}) => {
+export const sendOrderReadyForPickupEmail: CollectionAfterChangeHook = async ({ doc, req }) => {
   if (
     doc?.fulfillmentMethod !== 'pickup' ||
     !doc?.readyForPickup ||
@@ -69,18 +66,23 @@ export const sendOrderReadyForPickupEmail: CollectionAfterChangeHook = async ({
       ),
     })
 
-    await req.payload.update({
-      collection: 'orders',
-      id: doc.id,
-      context: {
-        [SKIP_PICKUP_READY_EMAIL_CONTEXT]: true,
-      },
-      data: {
-        readyForPickupEmailSentAt: new Date().toISOString(),
-      },
-      overrideAccess: true,
-      req,
-    })
+    const context = req.context
+    try {
+      await req.payload.update({
+        collection: 'orders',
+        id: doc.id,
+        context: {
+          [SKIP_PICKUP_READY_EMAIL_CONTEXT]: true,
+        },
+        data: {
+          readyForPickupEmailSentAt: new Date().toISOString(),
+        },
+        overrideAccess: true,
+        req,
+      })
+    } finally {
+      req.context = context
+    }
 
     logSentEmail({
       emailType: 'order-ready-for-pickup',

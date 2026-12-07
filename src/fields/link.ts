@@ -1,4 +1,4 @@
-import type { Field } from 'payload'
+import type { Field, TextFieldSingleValidation } from 'payload'
 
 import { deepMerge } from '@/utilities/deepMerge'
 
@@ -18,10 +18,18 @@ export const appearanceOptions: Record<LinkAppearances, { label: string; value: 
 type LinkType = (options?: {
   appearances?: LinkAppearances[] | false
   disableLabel?: boolean
+  disableNewTab?: boolean
   overrides?: Record<string, unknown>
+  validateURL?: TextFieldSingleValidation
 }) => Field
 
-export const link: LinkType = ({ appearances, disableLabel = false, overrides = {} } = {}) => {
+export const link: LinkType = ({
+  appearances,
+  disableLabel = false,
+  disableNewTab = false,
+  overrides = {},
+  validateURL,
+} = {}) => {
   const linkResult: Field = {
     name: 'link',
     type: 'group',
@@ -37,7 +45,7 @@ export const link: LinkType = ({ appearances, disableLabel = false, overrides = 
             type: 'radio',
             admin: {
               layout: 'horizontal',
-              width: '50%',
+              width: disableNewTab ? '100%' : '50%',
             },
             defaultValue: 'reference',
             options: [
@@ -51,17 +59,21 @@ export const link: LinkType = ({ appearances, disableLabel = false, overrides = 
               },
             ],
           },
-          {
-            name: 'newTab',
-            type: 'checkbox',
-            admin: {
-              style: {
-                alignSelf: 'flex-end',
-              },
-              width: '50%',
-            },
-            label: 'Open in new tab',
-          },
+          ...(!disableNewTab
+            ? [
+                {
+                  name: 'newTab',
+                  type: 'checkbox' as const,
+                  admin: {
+                    style: {
+                      alignSelf: 'flex-end',
+                    },
+                    width: '50%',
+                  },
+                  label: 'Open in new tab',
+                },
+              ]
+            : []),
         ],
       },
     ],
@@ -87,6 +99,7 @@ export const link: LinkType = ({ appearances, disableLabel = false, overrides = 
       },
       label: 'Custom URL',
       required: true,
+      ...(validateURL ? { validate: validateURL } : {}),
     },
   ]
 

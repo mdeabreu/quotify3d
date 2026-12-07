@@ -357,6 +357,15 @@ export interface Order {
    */
   readyForPickupEmailSentAt?: string | null;
   pickupInstructionsSnapshot?: string | null;
+  /**
+   * Check and save to email the customer using the message and button in Fulfillment Settings.
+   */
+  sendFeedbackEmail?: boolean | null;
+  /**
+   * If checked and this is empty, saving the order retries the email.
+   */
+  feedbackEmailSentAt?: string | null;
+  feedbackEmailSendingAt?: string | null;
   accessToken?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -2854,6 +2863,9 @@ export interface OrdersSelect<T extends boolean = true> {
   readyForPickupAt?: T;
   readyForPickupEmailSentAt?: T;
   pickupInstructionsSnapshot?: T;
+  sendFeedbackEmail?: T;
+  feedbackEmailSentAt?: T;
+  feedbackEmailSendingAt?: T;
   accessToken?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -3095,6 +3107,19 @@ export interface FulfillmentSetting {
    * Exact address, hours, access details, or collection instructions. These are only revealed after an order is marked ready.
    */
   pickupReadyInstructions?: string | null;
+  /**
+   * Shared message for feedback emails sent from individual orders.
+   */
+  feedbackEmailMessage?: string | null;
+  feedbackEmailLink?: {
+    type?: ('reference' | 'custom') | null;
+    reference?: {
+      relationTo: 'pages';
+      value: number | Page;
+    } | null;
+    url?: string | null;
+    label: string;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -3179,6 +3204,15 @@ export interface FulfillmentSettingsSelect<T extends boolean = true> {
   pickupLabel?: T;
   pickupCheckoutDescription?: T;
   pickupReadyInstructions?: T;
+  feedbackEmailMessage?: T;
+  feedbackEmailLink?:
+    | T
+    | {
+        type?: T;
+        reference?: T;
+        url?: T;
+        label?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

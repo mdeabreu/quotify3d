@@ -1,4 +1,5 @@
 import { ActionEmail } from './components/action-email'
+import { MultilineText } from './components/multiline-text'
 
 type Props = {
   instructions: string
@@ -15,7 +16,10 @@ export default function OrderReadyForPickupEmail({
 }: Props) {
   return (
     <ActionEmail
-      body={[`Your order #${orderID} is ready for ${pickupLabel.toLowerCase()}.`, instructions]}
+      body={[
+        `Your order #${orderID} is ready for ${pickupLabel.toLowerCase()}.`,
+        <MultilineText key="instructions" text={instructions} />,
+      ]}
       cta={{ label: `View order #${orderID}`, url: orderURL }}
       eyebrow="Ready for pickup"
       footer="You received this email because this address is attached to a pickup order."

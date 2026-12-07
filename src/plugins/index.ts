@@ -13,6 +13,7 @@ import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { publicAccess } from '@/access/publicAccess'
 import { sendOrderCreatedAdminEmail } from '@/collections/Orders/hooks/sendOrderCreatedAdminEmail'
 import { sendOrderCreatedEmail } from '@/collections/Orders/hooks/sendOrderCreatedEmail'
+import { sendOrderFeedbackEmail } from '@/collections/Orders/hooks/sendOrderFeedbackEmail'
 import { sendOrderReadyForPickupEmail } from '@/collections/Orders/hooks/sendOrderReadyForPickupEmail'
 import { ProductsCollection } from '@/collections/Products'
 import { currenciesConfig } from '@/config/currencies'
@@ -204,6 +205,7 @@ export const plugins: Plugin[] = [
             sendOrderCreatedEmail,
             sendOrderCreatedAdminEmail,
             sendOrderReadyForPickupEmail,
+            sendOrderFeedbackEmail,
           ],
         },
         fields: [
@@ -248,6 +250,40 @@ export const plugins: Plugin[] = [
               readOnly: true,
             },
             label: 'Pickup instructions sent to customer',
+          },
+          {
+            name: 'sendFeedbackEmail',
+            type: 'checkbox',
+            admin: {
+              condition: (_data, siblingData) => !siblingData.feedbackEmailSentAt,
+              description:
+                'Check and save to email the customer using the message and button in Fulfillment Settings.',
+              position: 'sidebar',
+            },
+            label: 'Send feedback email',
+          },
+          {
+            name: 'feedbackEmailSentAt',
+            type: 'date',
+            access: {
+              create: () => false,
+              update: () => false,
+            },
+            admin: {
+              description: 'If checked and this is empty, saving the order retries the email.',
+              position: 'sidebar',
+              readOnly: true,
+            },
+            label: 'Feedback email sent at',
+          },
+          {
+            name: 'feedbackEmailSendingAt',
+            type: 'date',
+            access: {
+              create: () => false,
+              update: () => false,
+            },
+            admin: { hidden: true },
           },
           {
             name: 'accessToken',

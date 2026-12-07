@@ -33,7 +33,8 @@ describe('pickup order email copy', () => {
   it('renders the frozen ready instructions and secure order URL', async () => {
     const html = await render(
       OrderReadyForPickupEmail({
-        instructions: 'Use the side entrance after 10:00.',
+        instructions:
+          'Use the side entrance after 10:00.\r\nRing the bell.\n\nBring your order number.',
         orderID: 123,
         orderURL: 'https://example.com/orders/123?email=guest%40example.com&accessToken=secret',
         pickupLabel: 'Studio collection',
@@ -42,6 +43,9 @@ describe('pickup order email copy', () => {
 
     expect(html).toContain('ready for studio collection')
     expect(html).toContain('Use the side entrance after 10:00.')
+    expect(html).toMatch(
+      /10:00\.<br\s*\/>Ring the bell\.<br\s*\/><br\s*\/>Bring your order number\./,
+    )
     expect(html).toContain('accessToken=secret')
   })
 })
