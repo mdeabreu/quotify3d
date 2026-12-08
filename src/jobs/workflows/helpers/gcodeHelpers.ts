@@ -24,6 +24,8 @@ const FILAMENT_REGEX = /; filament used \[g\]\s*=\s*([^\r\n]+)/i
 const DURATION_LINE_REGEX = /; total estimated time:\s*([^\r\n]+)/i
 const DURATION_TOKEN_REGEX = /(\d+)\s*([hms])/gi
 const SLICER_ATTEMPT_OUTPUT_MAX_LENGTH = 2000
+const WIPE_TOWER_COLLISION =
+  /gcode path conflicts found between (?:WipeTower and [^\r\n]+|[^\r\n]+ and WipeTower[ \t]*$)/im
 const PRUSA_PAINT_ATTRIBUTE = /slic3rpe:mmu_segmentation(\s*=)/g
 const PAINT_ATTRIBUTE = /\s+(?:slic3rpe:mmu_segmentation|paint_color)\s*=\s*(["'])[^"']*\1/g
 const METADATA_TAG = /<metadata\b[^>]*>/g
@@ -34,6 +36,7 @@ const MODEL_SETTINGS = 'Metadata/model_settings.config'
 type SlicerAttempt = {
   label: string
   repairArgs: string[]
+  processConfigPath?: string
 }
 
 type FailedSlicerAttempt = {
@@ -147,6 +150,19 @@ const truncateSlicerOutput = (output?: string) => {
   if (output.length <= SLICER_ATTEMPT_OUTPUT_MAX_LENGTH) return output
 
   return `${output.slice(0, SLICER_ATTEMPT_OUTPUT_MAX_LENGTH)}...`
+}
+
+const findWipeTowerCollision = async (output: string, outputDir: string, files: string[]) => {
+  const collision = output.match(WIPE_TOWER_COLLISION)?.[0]
+  if (collision) return collision.trim()
+
+  // Orca can write the conflicting object names only to its numbered log files.
+  for (const file of files) {
+    if (!/^\d+\.log$/.test(file)) continue
+    const log = await fs.readFile(path.join(outputDir, file), 'utf-8')
+    const collision = log.match(WIPE_TOWER_COLLISION)?.[0]
+    if (collision) return collision.trim()
+  }
 }
 
 const formatSlicerCommand = (args: string[]) => {
@@ -482,10 +498,12 @@ export const sliceModel = async ({
   machineConfigPath: string
 }) => {
   const failedAttempts: FailedSlicerAttempt[] = []
+  const attempts = [...SLICER_ATTEMPTS]
+  let wipeTowerCollision: string | undefined
   const singleColour = !filamentConfigPath.includes(';')
   const slicerModelPath = await prepareModelForOrcaCli(modelPath, outputDir, singleColour)
 
-  for (const attempt of SLICER_ATTEMPTS) {
+  for (const [index, attempt] of attempts.entries()) {
     console.info(`[sliceModel] Trying OrcaSlicer attempt: ${attempt.label}`)
 
     await fs.rm(outputDir, { recursive: true, force: true })
@@ -496,12 +514,13 @@ export const sliceModel = async ({
       modelPath: slicerModelPath,
       outputDir,
       filamentConfigPath,
-      processConfigPath,
+      processConfigPath: attempt.processConfigPath ?? processConfigPath,
       machineConfigPath,
     })
     const commandString = formatSlicerCommand(args)
 
     let slicerOutput = ''
+    let failureMessage: string | undefined
     try {
       const { stdout, stderr } = await execFileAsync(getOrcaBinary(), args, {
         cwd: outputDir,
@@ -510,26 +529,39 @@ export const sliceModel = async ({
       slicerOutput = getSlicerOutput(stdout, stderr)
     } catch (error) {
       const err = error as Error & { stdout?: string | Buffer; stderr?: string | Buffer }
-      failedAttempts.push({
-        label: attempt.label,
-        commandString,
-        message: err.message,
-        output: truncateSlicerOutput(getSlicerOutput(err.stdout, err.stderr)),
-      })
-      console.warn(`[sliceModel] OrcaSlicer attempt failed: ${attempt.label}`)
-      continue
+      failureMessage = err.message
+      slicerOutput = getSlicerOutput(err.stdout, err.stderr)
     }
 
-    const files = await fs.readdir(outputDir)
+    const entries = await fs.readdir(outputDir, { withFileTypes: true })
+    const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name)
     const gcodeFiles = files.filter((file) => file.toLowerCase().endsWith('.gcode'))
-    if (gcodeFiles.length === 0) {
+    if (failureMessage !== undefined || gcodeFiles.length === 0) {
+      const collision = await findWipeTowerCollision(slicerOutput, outputDir, files)
       failedAttempts.push({
         label: attempt.label,
         commandString,
-        message: 'Sliced G-code not found in output directory',
+        message: [failureMessage ?? 'Sliced G-code not found in output directory', collision]
+          .filter(Boolean)
+          .join('\n'),
         output: truncateSlicerOutput(slicerOutput),
       })
-      console.warn(`[sliceModel] OrcaSlicer attempt produced no G-code: ${attempt.label}`)
+      console.warn(`[sliceModel] OrcaSlicer attempt failed: ${attempt.label}`)
+
+      if (collision && !wipeTowerCollision) {
+        wipeTowerCollision = collision
+        const processConfig = JSON.parse(await fs.readFile(processConfigPath, 'utf-8'))
+        const retryConfigPath = await writeConfigFile(
+          path.dirname(outputDir),
+          'process-no-wipe-tower.json',
+          { ...processConfig, enable_prime_tower: '0' },
+        )
+        attempts.splice(index + 1, 0, {
+          label: `${attempt.label}-no-wipe-tower`,
+          repairArgs: attempt.repairArgs,
+          processConfigPath: retryConfigPath,
+        })
+      }
       continue
     }
 
@@ -539,7 +571,12 @@ export const sliceModel = async ({
     )
 
     return {
-      slicerOutput,
+      slicerOutput: attempt.processConfigPath
+        ? getSlicerOutput(
+            `Wipe tower disabled after collision. ${wipeTowerCollision}`,
+            slicerOutput,
+          )
+        : slicerOutput,
       gcodePaths: slicedGcodePaths,
       commandString,
     }

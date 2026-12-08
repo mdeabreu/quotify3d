@@ -236,8 +236,7 @@ describe('sliceModel', () => {
       .mockImplementationOnce(
         (_binary: string, _args: string[], _options: unknown, callback: ExecFileCallback) => {
           const error = Object.assign(new Error('baseline failed'), {
-            stdout: 'stale info stdout',
-            stderr: 'stale info stderr',
+            stderr: 'gcode path conflicts found between Calendar.stl and Ring.stl',
           })
           callback(error)
         },
@@ -253,10 +252,77 @@ describe('sliceModel', () => {
 
     expect(mockExecFile).toHaveBeenCalledTimes(2)
     expect(result.slicerOutput).toBe('successful info stdout\nsuccessful info stderr')
-    expect(result.slicerOutput).not.toContain('stale info')
     expect(result.commandString).toContain('--ensure-on-bed')
     expect(result.commandString).not.toContain('--arrange')
     expect(result.commandString).not.toContain('--orient')
+  })
+
+  it('retries a wipe tower collision reported in Orca’s log before changing the plate layout', async () => {
+    const paths = await createSlicePaths()
+    const processConfig = { name: 'Standard', enable_prime_tower: '1', layer_height: '0.2' }
+    await fs.writeFile(paths.processConfigPath, JSON.stringify(processConfig))
+    const collision = 'gcode path conflicts found between WipeTower and Calendar.stl'
+
+    mockExecFile
+      .mockImplementationOnce(
+        (_binary: string, args: string[], _options: unknown, callback: ExecFileCallback) => {
+          fsSync.writeFileSync(path.join(getOutputDir(args), '00000.log'), collision)
+          writeGcodeForArgs(args, 'partial.gcode')
+          callback(new Error('run found error, exit'))
+        },
+      )
+      .mockImplementationOnce(
+        (_binary: string, args: string[], _options: unknown, callback: ExecFileCallback) => {
+          const retryConfigPath = args[args.indexOf('--load-settings') + 1]
+          expect(JSON.parse(fsSync.readFileSync(retryConfigPath, 'utf-8'))).toEqual({
+            ...processConfig,
+            enable_prime_tower: '0',
+          })
+          expect(args.at(-1)).toBe(paths.modelPath)
+          writeGcodeForArgs(args, 'plate_1.gcode')
+          writeGcodeForArgs(args, 'plate_2.gcode')
+          callback(null, 'sliced both plates')
+        },
+      )
+
+    const result = await sliceModel(paths)
+
+    expect(mockExecFile).toHaveBeenCalledTimes(2)
+    expect(result.commandString).toContain('process-no-wipe-tower.json')
+    expect(result.commandString).not.toMatch(/--ensure-on-bed|--arrange|--orient/)
+    expect(result.slicerOutput).toContain(collision)
+    expect(result.gcodePaths).toEqual([
+      path.join(paths.outputDir, 'plate_1.gcode'),
+      path.join(paths.outputDir, 'plate_2.gcode'),
+    ])
+    expect(JSON.parse(await fs.readFile(paths.processConfigPath, 'utf-8'))).toEqual(processConfig)
+  })
+
+  it('tries disabling the wipe tower only once and continues regular retries if it fails', async () => {
+    const paths = await createSlicePaths()
+    await fs.writeFile(paths.processConfigPath, JSON.stringify({ enable_prime_tower: '1' }))
+    const collision = 'gcode path conflicts found between Calendar.stl and WipeTower'
+
+    mockExecFile.mockImplementation(
+      (_binary: string, args: string[], _options: unknown, callback: ExecFileCallback) => {
+        if (args.includes('--arrange')) {
+          writeGcodeForArgs(args)
+          callback(null, 'arranged')
+          return
+        }
+        callback(Object.assign(new Error('slicer failed'), { stderr: collision }))
+      },
+    )
+
+    const result = await sliceModel(paths)
+
+    expect(mockExecFile).toHaveBeenCalledTimes(4)
+    expect(mockExecFile.mock.calls[1][1]).toContain(
+      path.join(paths.tempDir, 'process-no-wipe-tower.json'),
+    )
+    expect(result.commandString).toContain('--arrange 1')
+    expect(result.commandString).toContain(paths.processConfigPath)
+    expect(result.slicerOutput).toBe('arranged')
   })
 
   it('does not allow stale gcode from a failed attempt to satisfy a later attempt', async () => {
