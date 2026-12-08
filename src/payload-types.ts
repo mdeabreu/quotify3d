@@ -3091,6 +3091,16 @@ export interface SiteSetting {
    * Shown for quote-created products that do not have a gallery image.
    */
   quoteProductPlaceholder?: (number | null) | Media;
+  googleAnalytics?: {
+    /**
+     * Before enabling, turn on email redaction in your GA4 web stream and redact these URL parameters: email, accessToken, paymentId, payment_intent, payment_intent_client_secret.
+     */
+    enabled?: boolean | null;
+    /**
+     * Copy the GTM-… ID from your Google tagging instructions.
+     */
+    containerId?: string | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -3191,6 +3201,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         image?: T;
       };
   quoteProductPlaceholder?: T;
+  googleAnalytics?:
+    | T
+    | {
+        enabled?: T;
+        containerId?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

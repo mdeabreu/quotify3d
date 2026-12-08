@@ -3,7 +3,7 @@ import type { GlobalAfterChangeHook } from 'payload'
 import { revalidateTag } from 'next/cache'
 
 export const revalidateGlobal =
-  (slug: string): GlobalAfterChangeHook =>
+  (slug: string, profile: 'max' | { expire: number } = 'max'): GlobalAfterChangeHook =>
   async () => {
-    revalidateTag(`global_${slug}`, 'max')
+    revalidateTag(`global_${slug}`, profile)
   }

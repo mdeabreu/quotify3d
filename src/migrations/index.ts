@@ -11,6 +11,7 @@ import * as migration_20260802_220501_optional_spool_name from './20260802_22050
 import * as migration_20260922_055552_pickup_fulfillment from './20260922_055552_pickup_fulfillment'
 import * as migration_20261009_145057_payload_3_90_2 from './20261009_145057_payload_3_90_2'
 import * as migration_20261127_205400_order_feedback_email from './20261127_205400_order_feedback_email'
+import * as migration_20261208_000314_site_settings_google_analytics from './20261208_000314_site_settings_google_analytics'
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261127_205400_order_feedback_email.up,
     down: migration_20261127_205400_order_feedback_email.down,
     name: '20261127_205400_order_feedback_email',
+  },
+  {
+    up: migration_20261208_000314_site_settings_google_analytics.up,
+    down: migration_20261208_000314_site_settings_google_analytics.down,
+    name: '20261208_000314_site_settings_google_analytics',
   },
 ]
