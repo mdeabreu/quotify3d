@@ -8,9 +8,11 @@ import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
 import { DEFAULT_BRANDING, getFaviconURL, resolveBranding } from '@/utilities/branding'
 import { getCachedGlobal } from '@/utilities/getGlobals'
+import { isGoogleTagManagerContainerId } from '@/utilities/googleAnalytics'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import { draftMode } from 'next/headers'
+import Script from 'next/script'
 import React from 'react'
 import './globals.css'
 
@@ -44,6 +46,8 @@ const twitterSite = TWITTER_SITE ? ensureStartsWith(TWITTER_SITE, 'https://') : 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { isEnabled: draft } = await draftMode()
   const siteSettings = await getCachedGlobal('siteSettings', 1)()
+  const googleAnalytics = siteSettings.googleAnalytics
+  const containerId = googleAnalytics?.containerId
   const faviconURL = getFaviconURL(resolveBranding(siteSettings).logo)
   const placeholder =
     typeof siteSettings.quoteProductPlaceholder === 'object' &&
@@ -70,6 +74,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <main>{children}</main>
           <Footer />
         </Providers>
+        {!draft && googleAnalytics?.enabled && isGoogleTagManagerContainerId(containerId) ? (
+          <>
+            <Script id="google-analytics">
+              {`window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());`}
+            </Script>
+            <Script src={`https://www.googletagmanager.com/gtm.js?id=${containerId}`} />
+          </>
+        ) : null}
       </body>
     </html>
   )
