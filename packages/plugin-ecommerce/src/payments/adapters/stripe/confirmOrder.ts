@@ -17,7 +17,7 @@ type RecordValue = Record<string, unknown>
 
 export const confirmOrder: (props: Props) => NonNullable<PaymentAdapter>['confirmOrder'] =
   (props) =>
-  async ({ data, finalizeOrder, req, transactionsSlug = 'transactions' }) => {
+  async ({ data, finalizeOrder, req, verifiedBuyer, transactionsSlug = 'transactions' }) => {
     const payload = req.payload
     const { apiVersion, appInfo, secretKey } = props || {}
     const paymentIntentID = data.paymentIntentID
@@ -66,15 +66,15 @@ export const confirmOrder: (props: Props) => NonNullable<PaymentAdapter>['confir
         fieldName: 'shippingAddress',
         value: paymentIntent.metadata.shippingAddress,
       })
-      const purchaser =
-        req.user === null || req.user === undefined
-          ? { customerEmail: normalizeEmail(data.customerEmail) }
-          : {
-              customer: requireDocumentID({
-                fieldName: 'authenticated customer ID',
-                value: req.user.id,
-              }),
-            }
+      const buyer = verifiedBuyer ? (verifiedBuyer.id == null ? null : verifiedBuyer) : req.user
+      const purchaser = !buyer
+        ? { customerEmail: normalizeEmail(data.customerEmail) }
+        : {
+            customer: requireDocumentID({
+              fieldName: 'authenticated customer ID',
+              value: buyer.id,
+            }),
+          }
 
       validateSettlement({
         canonicalCartID: data.cartID,
@@ -83,7 +83,7 @@ export const confirmOrder: (props: Props) => NonNullable<PaymentAdapter>['confir
         paymentIntent,
         paymentIntentID,
         transaction,
-        user: req.user,
+        user: buyer,
       })
 
       const order = await finalizeOrder({
@@ -119,7 +119,7 @@ const createConfirmationResult = ({
   ...(typeof order.accessToken === 'string' ? { accessToken: order.accessToken } : {}),
 })
 
-const findTransaction = async ({
+export const findTransaction = async ({
   paymentIntentID,
   req,
   transactionsSlug,

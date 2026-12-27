@@ -349,6 +349,7 @@ export const recomputeQuoteFromOwnedGcodes = async ({
   reconcileOwnedGcodes,
   req,
 }: RecomputeOptions) => {
+  if (quote.status === 'approved') return false
   const items = getQuoteItems(quote)
   if (items.length === 0) {
     return false

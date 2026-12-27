@@ -26,6 +26,7 @@ import {
   resolveCouponCodeBeforeValidate,
 } from '@/utilities/coupons'
 import { getServerSideURL } from '@/utilities/getURL'
+import { validateCartOffers, validatePaymentOffers } from '@/utilities/quotes/cartOffers'
 import { resolveBranding } from '@/utilities/branding'
 import {
   prepareReadyForPickup,
@@ -137,6 +138,7 @@ export const plugins: Plugin[] = [
           ...defaultCollection.hooks,
           beforeValidate: [
             ...(defaultCollection.hooks?.beforeValidate || []),
+            validateCartOffers,
             resolveCouponCodeBeforeValidate,
           ],
           beforeChange: [
@@ -311,7 +313,7 @@ export const plugins: Plugin[] = [
     payments: {
       hooks: {
         afterConfirmOrder: [recordCouponRedemption],
-        beforeInitiatePayment: [validatePickupPayment, applyCouponDiscount],
+        beforeInitiatePayment: [validatePickupPayment, validatePaymentOffers, applyCouponDiscount],
       },
       paymentMethods: [
         stripeAdapter({

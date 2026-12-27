@@ -9,7 +9,7 @@ import { getOpenGraphImageURL } from '@/utilities/branding'
 import { getProductFallbackImage, isPublicStorefrontProduct } from '@/utilities/products'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
-import { draftMode } from 'next/headers'
+import { draftMode, headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React, { Suspense } from 'react'
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const gallery = product.gallery?.filter((item) => typeof item.image === 'object') || []
 
   const metaImage = typeof product.meta?.image === 'object' ? product.meta?.image : undefined
-  const canIndex = product._status === 'published'
+  const canIndex = product._status === 'published' && isPublicStorefrontProduct(product)
 
   const seoImage = metaImage || (gallery.length ? (gallery[0]?.image as Media) : undefined)
   const ogImageURL = getOpenGraphImageURL(seoImage)
@@ -89,7 +89,7 @@ export default async function ProductPage({ params }: Args) {
         if (typeof variant !== 'object') return false
         return variant.inventory && variant?.inventory > 0
       })
-    : product.inventory! > 0
+    : product.inventory === null || (product.inventory ?? 0) > 0
 
   const baseProductPrice = product[productPriceField]
   let price = typeof baseProductPrice === 'number' ? baseProductPrice : undefined
@@ -192,7 +192,7 @@ function RelatedProducts({ products }: { products: Product[] }) {
     <div className="py-8">
       <h2 className="mb-4 text-2xl font-bold">Related Products</h2>
       <ul className="flex w-full gap-4 overflow-x-auto pt-1">
-        {products.map((product) => (
+        {products.map((product) =>
           (() => {
             const productPrice = product[productPriceField]
             if (typeof productPrice !== 'number') return null
@@ -213,8 +213,8 @@ function RelatedProducts({ products }: { products: Product[] }) {
                 </Link>
               </li>
             )
-          })()
-        ))}
+          })(),
+        )}
       </ul>
     </div>
   )
@@ -227,12 +227,16 @@ const queryProductBySlug = async ({ slug }: { slug: string }) => {
 
   const variantPriceField = getDefaultPriceField()
 
+  const requestHeaders = await headers()
+  const { user } = await payload.auth({ headers: requestHeaders })
   const result = await payload.find({
     collection: 'products',
     depth: 3,
     draft,
     limit: 1,
-    overrideAccess: draft,
+    overrideAccess: false,
+    user,
+    req: { headers: requestHeaders },
     pagination: false,
     where: {
       and: [

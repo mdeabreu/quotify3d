@@ -5,6 +5,7 @@ import { amountField, currencyField } from '@payloadcms/plugin-ecommerce'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { adminOrCustomerOwner } from '@/access/adminOrCustomerOwner'
 import { publicAccess } from '@/access/publicAccess'
+import { guardApprovedQuote, guardApprovedQuoteDelete } from '@/utilities/quotes/approvedOffer'
 import { checkRole } from '@/access/utilities'
 import { quoteItemsField } from '@/collections/Quotes/fields/quoteItemsField'
 import { applyDefaultMachine } from '@/collections/Quotes/hooks/applyDefaultMachine'
@@ -157,9 +158,10 @@ export const Quotes: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeDelete: [deleteQuoteGcodes],
+    beforeDelete: [guardApprovedQuoteDelete, deleteQuoteGcodes],
     beforeValidate: [normalizeQuoteItemSpools, applyDefaultMachine],
     beforeChange: [
+      guardApprovedQuote,
       normalizeCustomerOrEmail,
       resetStatusWhenSlicedQuoteChanges,
       ensureQuoteReadyForReview,

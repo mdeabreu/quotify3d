@@ -88,7 +88,8 @@ export const stripeAdapter: (props: StripeAdapterArgs) => PaymentAdapter = (prop
       appInfo,
       secretKey,
     }),
-    endpoints: [webhooksEndpoint({ apiVersion, appInfo, secretKey, webhooks, webhookSecret })],
+    settlementEndpoint: (options) =>
+      webhooksEndpoint({ apiVersion, appInfo, secretKey, webhooks, webhookSecret, ...options }),
     group: groupField,
     initiatePayment: initiatePayment({
       apiVersion,

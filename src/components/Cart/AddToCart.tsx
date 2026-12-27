@@ -74,7 +74,7 @@ export function AddToCart({ product }: Props) {
       if (product.enableVariants) {
         return existingQuantity >= (selectedVariant?.inventory || 0)
       }
-      return existingQuantity >= (product.inventory || 0)
+      return product.inventory !== null && existingQuantity >= (product.inventory || 0)
     }
 
     if (product.enableVariants) {

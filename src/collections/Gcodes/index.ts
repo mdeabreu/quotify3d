@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { amountField } from '@payloadcms/plugin-ecommerce'
 
+import { guardApprovedAssetOperation, guardApprovedSlice, guardApprovedSliceDelete } from '@/utilities/quotes/approvedOffer'
 import { adminOnly } from '@/access/adminOnly'
 import { gcodeStatusOptions } from '@/collections/constants/gcodeStatusOptions'
 import { queueSliceWorkflow } from '@/collections/Gcodes/hooks/queueSliceWorkflow'
@@ -277,7 +278,9 @@ export const Gcodes: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeChange: [recalculatePriceOverrideFromMetricOverrides],
+    beforeOperation: [guardApprovedAssetOperation],
+    beforeDelete: [guardApprovedSliceDelete],
+    beforeChange: [guardApprovedSlice, recalculatePriceOverrideFromMetricOverrides],
     afterChange: [queueSliceWorkflow, sendGcodeSlicingFailedAdminEmail, syncOwningQuote],
   },
 }

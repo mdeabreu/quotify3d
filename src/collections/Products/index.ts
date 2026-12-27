@@ -1,4 +1,6 @@
+import { getProductReadWhere } from '@/access/quoteProducts'
 import { CallToAction } from '@/blocks/CallToAction/config'
+import { guardApprovedProduct, guardApprovedProductDelete } from '@/utilities/quotes/approvedOffer'
 import { Content } from '@/blocks/Content/config'
 import { MediaBlock } from '@/blocks/MediaBlock/config'
 import { slugField } from 'payload'
@@ -41,6 +43,12 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
 
   return {
     ...defaultCollection,
+    hooks: {
+      ...defaultCollection.hooks,
+      beforeChange: [...(defaultCollection.hooks?.beforeChange ?? []), guardApprovedProduct],
+      beforeDelete: [guardApprovedProductDelete, ...(defaultCollection.hooks?.beforeDelete ?? [])],
+    },
+    access: { ...defaultCollection.access, read: ({ req }) => getProductReadWhere(req) },
     admin: {
       ...defaultCollection?.admin,
       defaultColumns: ['title', 'enableVariants', '_status', 'variants.variants'],

@@ -42,6 +42,7 @@ export const ensurePricedItemsBeforeApproval: CollectionBeforeChangeHook = async
       ? originalDoc.items
       : []
 
+  let subtotal = 0
   const unpricedLineNumbers: number[] = []
 
   for (const [index, item] of items.entries()) {
@@ -65,7 +66,10 @@ export const ensurePricedItemsBeforeApproval: CollectionBeforeChangeHook = async
       },
     })
 
-    if (typeof getApprovedPrice(gcode) !== 'number') {
+    const price = getApprovedPrice(gcode)
+    if (typeof price === 'number') {
+      subtotal += price * (item.quantity ?? 1)
+    } else {
       unpricedLineNumbers.push(lineNumber)
     }
   }
@@ -77,5 +81,6 @@ export const ensurePricedItemsBeforeApproval: CollectionBeforeChangeHook = async
     )
   }
 
+  data.subtotal = subtotal
   return data
 }

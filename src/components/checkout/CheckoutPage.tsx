@@ -77,7 +77,7 @@ export const CheckoutPage: React.FC<Props> = ({ pickupSettings }) => {
   const { quoteProductPlaceholder } = useBranding()
   const { user } = useAuth()
   const router = useRouter()
-  const { cart: providerCart } = useCart()
+  const { cart: providerCart, isLoading: updatingCart, removeItem } = useCart()
   const cart = providerCart as Cart | undefined
   const [error, setError] = useState<null | string>(null)
   const { theme } = useTheme()
@@ -307,6 +307,34 @@ export const CheckoutPage: React.FC<Props> = ({ pickupSettings }) => {
       setError(errorMessage)
       toast.error(errorMessage)
     }
+  }
+
+  const unavailable = activeCart?.items?.filter(
+    ({ product }) => !product || typeof product !== 'object' || !product.slug,
+  )
+  if (unavailable?.length) {
+    return (
+      <div className="space-y-4 py-12">
+        <h2 className="text-2xl font-medium">Some items are unavailable</h2>
+        <p>Reopen the link in your approval email or remove unavailable items before paying.</p>
+        {unavailable.map((item) => (
+          <Button
+            key={item.id}
+            disabled={!item.id || updatingCart}
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              if (!item.id) return
+              await removeItem(item.id)
+              setPaymentData(null)
+              setCheckoutCart(undefined)
+            }}
+          >
+            Remove unavailable item (Qty {item.quantity})
+          </Button>
+        ))}
+      </div>
+    )
   }
 
   if (!stripe) return null

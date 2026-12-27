@@ -1,4 +1,5 @@
-import type { Payload } from 'payload'
+import { createLocalReq, type Payload } from 'payload'
+import { assertConsistentQuoteProducts } from '@/utilities/quotes/approvedOffer'
 
 import type { QuoteWorkspaceItem } from '@/components/QuoteDetailsWorkspace/types'
 import { analyzeQuoteItemConfiguration } from '@/lib/quotes/quoteItemConfiguration'
@@ -35,12 +36,14 @@ const numericRelationID = (value: unknown): number | null => {
 export const buildQuoteWorkspaceViewModel = async ({
   accessToken,
   email,
+  headers,
   payload,
   quote,
   user,
 }: {
   accessToken: string
   email: string
+  headers?: Headers
   payload: Payload
   quote: Quote
   user: User | null
@@ -74,30 +77,48 @@ export const buildQuoteWorkspaceViewModel = async ({
           limit: quote.items.length * 2,
           pagination: false,
           user,
+          req: { headers },
           overrideAccess: false,
           where: { quote: { equals: quote.id } },
-          select: { id: true, quoteItemID: true, slug: true },
         })
       : Promise.resolve(null),
   ])
+
+  const approved = quote.status === 'approved'
+  const products = relatedProductsResult?.docs ?? []
+  let offerUnavailable = false
+  if (approved) {
+    try {
+      await assertConsistentQuoteProducts({
+        req: await createLocalReq({ user: user ?? undefined, req: { headers } }, payload),
+        products,
+      })
+      offerUnavailable = quote.items.some(
+        (line) => !products.some((product) => product.quoteItemID === line.id),
+      )
+    } catch {
+      offerUnavailable = true
+    }
+  }
 
   const spoolOptions = buildAvailableSpoolOptions(spoolsResult.docs)
   const materialOptions = uniqueOptions(spoolOptions, 'filament')
   const colourOptions = uniqueOptions(spoolOptions, 'colour')
   const qualityOptions = (processesResult.docs as ProcessDocument[]).map(normalizeProcessOption)
-  const productByQuoteItemID = new Map<string, { id: number; slug?: string | null }>()
+  const productByQuoteItemID = new Map<string, (typeof products)[number]>()
 
-  for (const product of relatedProductsResult?.docs ?? []) {
+  for (const product of products) {
     if (typeof product.quoteItemID !== 'string' || productByQuoteItemID.has(product.quoteItemID)) {
       continue
     }
-    productByQuoteItemID.set(product.quoteItemID, { id: product.id, slug: product.slug })
+    productByQuoteItemID.set(product.quoteItemID, product)
   }
 
   const items: QuoteWorkspaceItem[] = await Promise.all(
     quote.items.map(async (item, index) => {
       const analysis = await analyzeQuoteItemConfiguration({ item, payload })
-      const hasLinkedEstimate = analysis.complete && numericRelationID(item.gcode) !== null
+      const hasLinkedEstimate =
+        (approved || analysis.complete) && numericRelationID(item.gcode) !== null
       const itemID = item.id ?? `${quote.id}-${index}`
       const model = typeof item.model === 'object' ? item.model : null
       const modelQuery = new URLSearchParams()
@@ -121,16 +142,19 @@ export const buildQuoteWorkspaceViewModel = async ({
       })
 
       return {
-        configurationIssues: analysis.issues,
-        configured: analysis.complete,
+        configurationIssues: approved ? [] : analysis.issues,
+        configured: approved || analysis.complete,
         filamentId: String(numericRelationID(item.filament) ?? ''),
         filamentLabel:
           typeof item.filament === 'object' && item.filament?.name ? item.filament.name : '',
         filamentSlots,
         gcodeDuration:
           hasLinkedEstimate && typeof item.gcodeDuration === 'number' ? item.gcodeDuration : null,
-        gcodePrice:
-          hasLinkedEstimate && typeof item.gcodePrice === 'number' ? item.gcodePrice : null,
+        gcodePrice: approved
+          ? (product?.priceInCAD ?? null)
+          : hasLinkedEstimate && typeof item.gcodePrice === 'number'
+            ? item.gcodePrice
+            : null,
         gcodeStatus:
           hasLinkedEstimate && typeof item.gcodeStatus === 'string' ? item.gcodeStatus : null,
         gcodeWeight:
@@ -144,14 +168,15 @@ export const buildQuoteWorkspaceViewModel = async ({
         processId: String(numericRelationID(item.process) ?? ''),
         processLabel:
           typeof item.process === 'object' && item.process?.name ? item.process.name : '',
-        productID: product?.id,
-        productSlug: product?.slug ?? undefined,
+        productID: offerUnavailable ? undefined : product?.id,
+        productSlug: offerUnavailable ? undefined : (product?.slug ?? undefined),
         quantity: item.quantity,
       }
     }),
   )
 
   return {
+    offerUnavailable,
     addableItems: items.flatMap((item) =>
       typeof item.productID === 'number'
         ? [{ productID: item.productID, quantity: item.quantity }]
