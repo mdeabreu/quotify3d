@@ -32,6 +32,9 @@ export function CartModal() {
   const [sheetState, setSheetState] = useState({ open: false, routeKey })
   const open = sheetState.routeKey === routeKey ? sheetState.open : false
 
+  const hasUnavailable = cart?.items?.some(
+    ({ product }) => !product || typeof product !== 'object' || !product.slug,
+  )
   const totalQuantity = useMemo(() => {
     if (!cart || !cart.items || !cart.items.length) return undefined
     return cart.items.reduce((quantity, item) => (item.quantity || 0) + quantity, 0)
@@ -68,8 +71,22 @@ export function CartModal() {
                   const product = item.product
                   const variant = item.variant
 
-                  if (typeof product !== 'object' || !item || !product || !product.slug)
-                    return <React.Fragment key={i} />
+                  if (typeof product !== 'object' || !product || !product.slug)
+                    return (
+                      <li
+                        key={item.id ?? i}
+                        className="flex items-center justify-between gap-4 py-4"
+                      >
+                        <div>
+                          <p className="font-medium">Item unavailable · Qty {item.quantity}</p>
+                          <p className="text-sm">
+                            Reopen your approval email link to restore access, or remove this item
+                            to continue.
+                          </p>
+                        </div>
+                        <DeleteItemButton item={item} />
+                      </li>
+                    )
 
                   const productDoc = product as Product
                   const metaImage =
@@ -185,7 +202,7 @@ export function CartModal() {
 
               <div className="shrink-0 px-4">
                 <div className="py-4 text-sm text-neutral-500 dark:text-neutral-400">
-                  {typeof cart?.subtotal === 'number' && (
+                  {!hasUnavailable && typeof cart?.subtotal === 'number' && (
                     <div className="mb-3 flex items-center justify-between border-b border-neutral-200 pb-1 pt-1 dark:border-neutral-700">
                       <p>Total</p>
                       <Price
@@ -195,11 +212,13 @@ export function CartModal() {
                     </div>
                   )}
 
-                  <Button asChild>
-                    <Link className="w-full" href="/checkout">
-                      Proceed to Checkout
-                    </Link>
-                  </Button>
+                  {!hasUnavailable && (
+                    <Button asChild>
+                      <Link className="w-full" href="/checkout">
+                        Proceed to Checkout
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

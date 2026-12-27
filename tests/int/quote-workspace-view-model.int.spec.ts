@@ -17,9 +17,7 @@ const payload = {
   find: vi.fn(async () => ({ docs: [] })),
 } as unknown as Payload
 
-const quoteItem = (
-  overrides: Partial<Quote['items'][number]> = {},
-): Quote['items'][number] => ({
+const quoteItem = (overrides: Partial<Quote['items'][number]> = {}): Quote['items'][number] => ({
   filament: 1,
   filamentSlots: [{ colour: 10 }],
   gcode: 9,
@@ -174,4 +172,45 @@ describe('buildQuoteWorkspaceViewModel', () => {
       gcodeWeight: 11.24,
     })
   })
+})
+
+vi.mock('payload', () => ({ createLocalReq: vi.fn(async () => ({})) }))
+vi.mock('@/utilities/quotes/approvedOffer', () => ({ assertConsistentQuoteProducts: vi.fn() }))
+
+describe('approved workspace', () => {
+  it.each([true, false])(
+    'preserves the approved price after stock changes, inconsistent=%s',
+    async (inconsistent) => {
+      const { assertConsistentQuoteProducts } = await import('@/utilities/quotes/approvedOffer')
+      if (inconsistent)
+        vi.mocked(assertConsistentQuoteProducts).mockRejectedValueOnce(new Error('review'))
+      analyzeQuoteItemConfiguration.mockResolvedValueOnce(analysis(false))
+      const api = {
+        find: vi.fn(async ({ collection }) => ({
+          docs:
+            collection === 'products'
+              ? [{ id: 15, quoteItemID: 'line-one', priceInCAD: 500, slug: 'cube' }]
+              : [],
+        })),
+      } as unknown as Payload
+      const result = await buildQuoteWorkspaceViewModel({
+        accessToken: '',
+        email: '',
+        payload: api,
+        quote: {
+          ...quote(quoteItem({ gcodePrice: inconsistent ? 700 : 500, gcodeStatus: 'failed' })),
+          status: 'approved',
+        },
+        user: null,
+      })
+      expect(result.items[0]).toMatchObject({
+        configured: true,
+        gcodePrice: 500,
+        configurationIssues: [],
+      })
+      expect(result.offerUnavailable).toBe(inconsistent)
+      expect(result.addableItems).toHaveLength(inconsistent ? 0 : 1)
+      expect(result.items[0].productID).toBe(inconsistent ? undefined : 15)
+    },
+  )
 })

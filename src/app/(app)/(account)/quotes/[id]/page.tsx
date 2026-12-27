@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import type { QuoteStatus } from '@/payload-types'
 
+import { guestQuoteCookie, guestQuoteIDs } from '@/access/quoteProducts'
+import { GuestProductAccess } from '@/components/QuoteActions/GuestProductAccess'
 import { QuoteDetailsWorkspace } from '@/components/QuoteDetailsWorkspace'
 import { Price } from '@/components/Price'
 import { AddAllQuoteItemsToCartButton } from '@/components/QuoteActions/AddAllQuoteItemsToCartButton'
@@ -21,7 +23,7 @@ import { isEditableQuoteStatus } from '@/lib/quotes/workspaceData'
 import { buildQuoteWorkspaceViewModel } from '@/lib/quotes/workspaceViewModel'
 import { ChevronLeftIcon } from 'lucide-react'
 import configPromise from '@payload-config'
-import { headers as getHeaders } from 'next/headers'
+import { cookies, headers as getHeaders } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
@@ -77,13 +79,37 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
     payload,
     quoteID: id,
     user,
-  }).catch((error) => {
-    console.error(error)
-    return null
-  })
+  }).catch(() => null)
 
   if (!quote) {
     notFound()
+  }
+
+  if (
+    !user &&
+    !quote.customer &&
+    quote.status === 'approved' &&
+    !guestQuoteIDs(headers, payload.secret).includes(quote.id)
+  ) {
+    async function authorizeAction() {
+      'use server'
+      const api = await getPayload({ config: configPromise })
+      const current = await findAccessibleQuote({
+        accessToken,
+        customerEmail: email,
+        depth: 0,
+        payload: api,
+        quoteID: id,
+        user: null,
+      })
+      if (!current || current.customer || current.status !== 'approved') {
+        throw new Error('Quote unavailable')
+      }
+      const store = await cookies()
+      store.set(guestQuoteCookie(current.id, api.secret))
+    }
+
+    return <GuestProductAccess authorizeAction={authorizeAction} />
   }
 
   const editable = isEditableQuoteStatus(quote.status)
@@ -92,11 +118,12 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
 
   const {
     addableItems,
+    offerUnavailable,
     items: workspaceItems,
     materialOptions,
     qualityOptions,
     spoolOptions,
-  } = await buildQuoteWorkspaceViewModel({ accessToken, email, payload, quote, user })
+  } = await buildQuoteWorkspaceViewModel({ accessToken, email, headers, payload, quote, user })
   const estimate = getQuoteEstimateDisplay({ items: workspaceItems, status: quote.status })
 
   return (
@@ -155,7 +182,21 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
         {!editable ? (
           <div className="rounded-md border bg-background px-4 py-3 text-sm text-primary/70">
             <p className="font-medium text-primary">{readOnlyMessage?.title}</p>
-            <p className="mt-1">{readOnlyMessage?.body}</p>
+            {offerUnavailable ? (
+              <p role="alert" className="mt-1">
+                We need to check the approved price and print setup before you can order. Please
+                contact us with your quote number.
+              </p>
+            ) : (
+              <p className="mt-1">{readOnlyMessage?.body}</p>
+            )}
+            {!user && quote.status === 'approved' && !offerUnavailable && (
+              <p className="mt-2">
+                Continue as a guest to purchase this quote. Signing in switches to your account’s
+                quotes. You can reopen your approval email link while signed out to restore guest
+                access.
+              </p>
+            )}
             {visibleAdminNotes ? (
               <div className="mt-3 border-l-2 border-primary/20 pl-3">
                 <p className="text-xs font-mono uppercase text-primary/50">
@@ -177,7 +218,7 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
         <div>
           <div className="mb-4 flex items-center justify-between gap-4">
             <h2 className="text-sm font-mono uppercase text-primary/50">Items</h2>
-            <AddAllQuoteItemsToCartButton items={addableItems} />
+            {!offerUnavailable && <AddAllQuoteItemsToCartButton items={addableItems} />}
           </div>
 
           <QuoteDetailsWorkspace

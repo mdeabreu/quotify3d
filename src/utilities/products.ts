@@ -35,6 +35,8 @@ export const publicStorefrontProductsWhere = ({
       },
     },
     quoteSourceFilter,
+    { quoteItemID: { exists: false } },
+    { gcode: { exists: false } },
   ]
 
   if (searchQuery) {
@@ -65,7 +67,8 @@ export const publicStorefrontProductsWhere = ({
   return { and }
 }
 
-export const isPublicStorefrontProduct = (product: Product): boolean => !product.quote
+export const isPublicStorefrontProduct = (product: Product): boolean =>
+  !product.quote && !product.quoteItemID && !product.gcode
 
 export const getProductFallbackImage = (
   product: Partial<Product>,

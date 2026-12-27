@@ -257,24 +257,33 @@ export const ecommercePlugin =
             path: `${methodPath}/initiate`,
           }
 
+          const confirmation = {
+            cartsSlug: collectionSlugMap.carts,
+            currenciesConfig,
+            hasHooks,
+            ordersSlug: collectionSlugMap.orders,
+            paymentHooks,
+            paymentMethod,
+            productsSlug: collectionSlugMap.products,
+            productsValidation,
+            transactionsSlug: collectionSlugMap.transactions,
+            variantsSlug: collectionSlugMap.variants ?? 'variants',
+          }
           const confirmOrder: Endpoint = {
-            handler: confirmOrderHandler({
-              cartsSlug: collectionSlugMap.carts,
-              currenciesConfig,
-              hasHooks,
-              ordersSlug: collectionSlugMap.orders,
-              paymentHooks,
-              paymentMethod,
-              productsSlug: collectionSlugMap.products,
-              productsValidation,
-              transactionsSlug: collectionSlugMap.transactions,
-              variantsSlug: collectionSlugMap.variants ?? 'variants',
-            }),
+            handler: confirmOrderHandler(confirmation),
             method: 'post',
             path: `${methodPath}/confirm-order`,
           }
 
           endpoints.push(initiatePayment, confirmOrder)
+          if (paymentMethod.settlementEndpoint) {
+            const webhook = paymentMethod.settlementEndpoint({
+              transactionsSlug: collectionSlugMap.transactions,
+              confirm: async (req, verified) =>
+                confirmOrderHandler({ ...confirmation, verified })(req),
+            })
+            endpoints.push({ ...webhook, path: methodPath + webhook.path })
+          }
 
           // Attach any additional endpoints defined in the payment method
           if (paymentMethod.endpoints && paymentMethod.endpoints.length > 0) {

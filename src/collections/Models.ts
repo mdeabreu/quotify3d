@@ -8,6 +8,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { adminOrCustomerOwner } from '@/access/adminOrCustomerOwner'
+import { guardApprovedAssetOperation, guardApprovedModel, guardApprovedModelDelete } from '@/utilities/quotes/approvedOffer'
 import { publicAccess } from '@/access/publicAccess'
 import {
   analyzeModelFilamentSlotCount,
@@ -73,6 +74,7 @@ export const Models: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeDelete: [guardApprovedModelDelete],
     beforeOperation: [
       ({ args, operation, req }) => {
         if ((operation === 'create' || operation === 'update') && req.file) {
@@ -116,8 +118,9 @@ export const Models: CollectionConfig = {
           req.file.name = uniqueFilename
         }
       },
+      guardApprovedAssetOperation,
     ],
-    beforeChange: [normalizeCustomerOrEmail],
+    beforeChange: [guardApprovedModel, normalizeCustomerOrEmail],
   },
   upload: {
     staticDir: modelsDir,

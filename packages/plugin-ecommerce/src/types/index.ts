@@ -288,6 +288,8 @@ type FinalizeOrder = (args: {
 }) => Promise<Record<string, unknown>>
 
 type ConfirmOrder = (args: {
+  /** Server-only buyer binding. Never populated from browser input. */
+  verifiedBuyer?: { id?: DefaultDocumentIDType }
   /**
    * The slug of the carts collection, defaults to 'carts'.
    * For example, this is used to retrieve the cart for the order.
@@ -321,6 +323,13 @@ type ConfirmOrder = (args: {
    */
   transactionsSlug?: string
 }) => ConfirmOrderReturnType | Promise<ConfirmOrderReturnType>
+
+export type VerifiedPurchase = {
+  cartID: DefaultDocumentIDType
+  customerID?: DefaultDocumentIDType
+  customerEmail?: string
+  data: Record<string, unknown>
+}
 
 /**
  * The full payment adapter config expected as part of the config for the Ecommerce plugin.
@@ -361,6 +370,10 @@ export type PaymentAdapter = {
    * @example '/webhooks'
    */
   endpoints?: Endpoint[]
+  settlementEndpoint?: (options: {
+    confirm: (req: PayloadRequest, purchase: VerifiedPurchase) => Promise<Response>
+    transactionsSlug: string
+  }) => Endpoint
   /**
    * A group configuration to be used in the admin interface to display the payment method.
    *

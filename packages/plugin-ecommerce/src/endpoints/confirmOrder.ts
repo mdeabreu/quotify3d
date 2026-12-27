@@ -12,6 +12,7 @@ import type {
   PaymentAdapter,
   PaymentHooks,
   ProductsValidation,
+  VerifiedPurchase,
 } from '../types/index.js'
 
 import {
@@ -27,6 +28,7 @@ const SETTLEMENT_POLL_INTERVAL_MS = 25
 const SETTLEMENT_WAIT_TIMEOUT_MS = 500
 
 type Args = {
+  verified?: VerifiedPurchase
   /**
    * The slug of the carts collection, defaults to 'carts'.
    */
@@ -72,11 +74,12 @@ type Args = {
 type ConfirmOrderHandler = (args: Args) => Endpoint['handler']
 
 /**
- * Handles the endpoint for initiating payments. We will handle checking the amount and product and variant prices here before it is sent to the payment provider.
- * This is the first step in the payment process.
+ * Browser confirmations require access to the cart. A verified provider event
+ * can supply the purchase from the stored transaction instead of a browser session.
  */
 export const confirmOrderHandler: ConfirmOrderHandler =
   ({
+    verified,
     cartsSlug = 'carts',
     currenciesConfig,
     customersSlug = 'users',
@@ -90,11 +93,18 @@ export const confirmOrderHandler: ConfirmOrderHandler =
     variantsSlug = 'variants',
   }) =>
   async (req) => {
-    await addDataAndFileToRequest(req)
+    if (!verified) await addDataAndFileToRequest(req)
 
-    const data = req.data
+    const data = verified
+      ? {
+          ...verified.data,
+          cartID: verified.cartID,
+          customerEmail: verified.customerEmail,
+          secret: undefined,
+        }
+      : req.data
     const payload = req.payload
-    const user = req.user
+    const user = verified ? null : req.user
 
     let currency: string = currenciesConfig.defaultCurrency
     let cartID: DefaultDocumentIDType = data?.cartID
@@ -102,7 +112,9 @@ export const confirmOrderHandler: ConfirmOrderHandler =
     let customerEmail: string = user?.email ?? ''
     const cartSecret = data?.secret
 
-    if (user) {
+    if (verified) {
+      customerEmail = verified.customerEmail ?? ''
+    } else if (user) {
       if (user.cart?.docs && Array.isArray(user.cart.docs) && user.cart.docs.length > 0) {
         if (!cartID && user.cart.docs[0]) {
           // Use the user's cart instead
@@ -145,7 +157,7 @@ export const confirmOrderHandler: ConfirmOrderHandler =
           id: cartID,
           collection: cartsSlug,
           depth: 2,
-          overrideAccess: false,
+          overrideAccess: Boolean(verified),
           req,
           select: {
             id: true,
@@ -220,6 +232,16 @@ export const confirmOrderHandler: ConfirmOrderHandler =
       }
     }
 
+    // Serialize same-cart attempts within a worker (SQLite cannot upgrade concurrent
+    // read transactions). The database claim remains authoritative across workers.
+    const key = String(cart.id)
+    const previous = settling.get(key)
+    let release!: () => void
+    const current = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    settling.set(key, current)
+    await previous
     let shouldCommit = false
 
     try {
@@ -235,11 +257,14 @@ export const confirmOrderHandler: ConfirmOrderHandler =
       const cartCustomerEmail = 'customerEmail' in cart ? cart.customerEmail : undefined
       const normalizedCartCustomerEmail = normalizeEmail(cartCustomerEmail)
       const normalizedSubmittedCustomerEmail = normalizeEmail(customerEmail)
-      const canonicalEmail = user
-        ? normalizeEmail(user.email)
-        : normalizedCartCustomerEmail || normalizedSubmittedCustomerEmail
+      const canonicalEmail = verified
+        ? normalizedSubmittedCustomerEmail
+        : user
+          ? normalizeEmail(user.email)
+          : normalizedCartCustomerEmail || normalizedSubmittedCustomerEmail
 
       if (
+        !verified &&
         !user &&
         normalizedCartCustomerEmail &&
         normalizedSubmittedCustomerEmail !== normalizedCartCustomerEmail
@@ -303,6 +328,7 @@ export const confirmOrderHandler: ConfirmOrderHandler =
       }
 
       const paymentResponse = await paymentMethod.confirmOrder({
+        ...(verified ? { verifiedBuyer: { id: verified.customerID } } : {}),
         cartsSlug,
         customersSlug,
         data: {
@@ -380,8 +406,13 @@ export const confirmOrderHandler: ConfirmOrderHandler =
           status: 500,
         },
       )
+    } finally {
+      release()
+      if (settling.get(key) === current) settling.delete(key)
     }
   }
+
+const settling = new Map<string, Promise<void>>()
 
 const normalizeEmail = (email: unknown): string =>
   typeof email === 'string' ? email.trim().toLowerCase() : ''
@@ -457,6 +488,17 @@ const finalizeTransactionOrder = async ({
   ) {
     throw new Error('Claimed transaction could not be loaded for settlement.')
   }
+
+  // A second successful intent for a purchased cart needs manual reconciliation.
+  // Replay of the original transaction already returned via waitForCanonicalOrder.
+  const purchase = await req.payload.findByID({
+    id: cartID,
+    collection: cartsSlug,
+    depth: 0,
+    req,
+    select: { purchasedAt: true },
+  })
+  if (purchase.purchasedAt) throw new Error('Cart already purchased with another transaction.')
 
   const referencedOrders = await req.payload.find({
     collection: ordersSlug,

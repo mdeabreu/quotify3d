@@ -1,5 +1,10 @@
-import { APIError, type CollectionAfterChangeHook, type RequiredDataFromCollectionSlug } from 'payload'
+import {
+  APIError,
+  type CollectionAfterChangeHook,
+  type RequiredDataFromCollectionSlug,
+} from 'payload'
 
+import { assertMatchingSlice } from '@/utilities/quotes/approvedOffer'
 import { currenciesConfig } from '@/config/currencies'
 import { getApprovedPrice } from '@/collections/Quotes/hooks/ensurePricedItemsBeforeApproval'
 import { formatDuration, formatWeight } from '@/utilities/formatPrintMetrics'
@@ -182,7 +187,7 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
     const quoteItemID = typeof item.id === 'string' && item.id.length > 0 ? item.id : null
 
     if (typeof gcodeID !== 'number' || !quoteItemID) {
-      continue
+      throw new APIError('Missing quote line or slice during approval.', 409)
     }
 
     const existingForQuoteLine = await req.payload.find({
@@ -209,7 +214,10 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
     })
 
     if (existingForQuoteLine.docs.length > 0) {
-      continue
+      throw new APIError(
+        'A product already exists for this quote line. Review the existing offer.',
+        409,
+      )
     }
 
     const gcode = await req.payload.findByID({
@@ -219,6 +227,12 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
       req,
       overrideAccess: true,
       select: {
+        id: true,
+        status: true,
+        quote: true,
+        quoteItemID: true,
+        machine: true,
+        filamentSlots: true,
         model: true,
         filament: true,
         process: true,
@@ -231,6 +245,7 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
       },
     })
 
+    assertMatchingSlice(doc.id, item, gcode)
     const modelID = resolveRelationID(gcode.model)
     const filamentID = resolveRelationID(gcode.filament)
     const processID = resolveRelationID(gcode.process)
@@ -357,6 +372,7 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
       collection: 'products',
       req,
       overrideAccess: true,
+      context: { creatingApprovedProduct: true },
       data: productData,
     })
   }

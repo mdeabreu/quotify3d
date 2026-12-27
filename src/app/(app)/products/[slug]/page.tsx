@@ -9,7 +9,7 @@ import { getOpenGraphImageURL } from '@/utilities/branding'
 import { getProductFallbackImage, isPublicStorefrontProduct } from '@/utilities/products'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
-import { draftMode } from 'next/headers'
+import { draftMode, headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React, { Suspense } from 'react'
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const gallery = product.gallery?.filter((item) => typeof item.image === 'object') || []
 
   const metaImage = typeof product.meta?.image === 'object' ? product.meta?.image : undefined
-  const canIndex = product._status === 'published'
+  const canIndex = product._status === 'published' && isPublicStorefrontProduct(product)
 
   const seoImage = metaImage || (gallery.length ? (gallery[0]?.image as Media) : undefined)
   const ogImageURL = getOpenGraphImageURL(seoImage)
@@ -227,12 +227,16 @@ const queryProductBySlug = async ({ slug }: { slug: string }) => {
 
   const variantPriceField = getDefaultPriceField()
 
+  const requestHeaders = await headers()
+  const { user } = await payload.auth({ headers: requestHeaders })
   const result = await payload.find({
     collection: 'products',
     depth: 3,
     draft,
     limit: 1,
-    overrideAccess: draft,
+    overrideAccess: false,
+    user,
+    req: { headers: requestHeaders },
     pagination: false,
     where: {
       and: [
