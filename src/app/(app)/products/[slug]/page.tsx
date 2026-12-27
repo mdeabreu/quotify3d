@@ -89,7 +89,7 @@ export default async function ProductPage({ params }: Args) {
         if (typeof variant !== 'object') return false
         return variant.inventory && variant?.inventory > 0
       })
-    : product.inventory! > 0
+    : product.inventory === null || (product.inventory ?? 0) > 0
 
   const baseProductPrice = product[productPriceField]
   let price = typeof baseProductPrice === 'number' ? baseProductPrice : undefined
@@ -192,7 +192,7 @@ function RelatedProducts({ products }: { products: Product[] }) {
     <div className="py-8">
       <h2 className="mb-4 text-2xl font-bold">Related Products</h2>
       <ul className="flex w-full gap-4 overflow-x-auto pt-1">
-        {products.map((product) => (
+        {products.map((product) =>
           (() => {
             const productPrice = product[productPriceField]
             if (typeof productPrice !== 'number') return null
@@ -213,8 +213,8 @@ function RelatedProducts({ products }: { products: Product[] }) {
                 </Link>
               </li>
             )
-          })()
-        ))}
+          })(),
+        )}
       </ul>
     </div>
   )

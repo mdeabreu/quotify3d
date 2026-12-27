@@ -179,7 +179,8 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
     expect(await visible()).toHaveLength(0)
     req.user = null
     expect(product?.priceInCAD).toBe(500)
-    const items = [{ product: product.id, quantity: 2 }]
+    expect(product.inventory).toBeNull()
+    const items = [{ product: product.id, quantity: 101 }]
     const cart = await payload.create({
       collection: 'carts',
       req,
@@ -190,7 +191,7 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
         items,
       },
     })
-    expect(cart.subtotal).toBe(1000)
+    expect(cart.subtotal).toBe(50500)
     const pay = async (authorized: boolean) => {
       const paymentReq = await request({
         cartID: cart.id,
@@ -200,7 +201,8 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
       if (authorized) paymentReq.headers.set('cookie', name + '=' + value)
       return initiate(paymentReq)
     }
-    expect((await pay(true)).status).toBe(200)
+    const paid = await pay(true)
+    expect(paid.status).toBe(200)
     req.headers.delete('cookie')
     expect((await pay(false)).ok).toBe(false)
     const expired = await request({})
@@ -213,6 +215,19 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
       overrideAccess: false,
     })
     expect(saved.items?.[0].product).not.toMatchObject({ slug: product.slug })
+    const confirmed = await confirm(
+      await request({
+        cartID: cart.id,
+        secret: cart.secret,
+        customerEmail: 'guest@example.com',
+        paymentIntentID: (await paid.json()).paymentIntentID,
+      }),
+    )
+    expect(confirmed.status).toBe(200)
+    expect((await confirmed.json()).summary.total).toBe(50500)
+    expect(
+      (await payload.findByID({ collection: 'products', id: product.id })).inventory,
+    ).toBeNull()
     await expect(payload.delete({ collection: 'models', id: selection.model })).rejects.toThrow(
       /locked/,
     )

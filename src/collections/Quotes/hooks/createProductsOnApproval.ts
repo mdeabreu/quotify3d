@@ -347,7 +347,8 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
       gcode: gcodeID,
       _status: 'published',
       enableVariants: false,
-      inventory: 100,
+      // Made to order. Null leaves quantity unrestricted in the ecommerce plugin.
+      inventory: null,
       description: buildDescription({
         quoteID: doc.id,
         modelName: derivedTitle,

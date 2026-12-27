@@ -64,9 +64,10 @@ export const validateCartOffers: CollectionBeforeValidateHook<Cart> = async ({
   originalDoc,
   req,
 }) => {
-  // Allow removing expired lines one at a time. Payment always rechecks all remaining lines.
+  // Keep unchanged lines during settlement without browser cookies, and allow removals.
+  // Payment initiation always rechecks every line.
   const previous = originalDoc?.items
-  if (previous && data?.items && data.items.length < previous.length) {
+  if (previous && data?.items && data.items.length <= previous.length) {
     const remaining = new Map(previous.map((line) => [line.id, line]))
     if (
       data.items.every((line) => {

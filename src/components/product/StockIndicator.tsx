@@ -39,7 +39,10 @@ export const StockIndicator: React.FC<Props> = ({ product }) => {
     return product.inventory || 0
   }, [product.enableVariants, selectedVariant, product.inventory])
 
-  if (product.enableVariants && !selectedVariant) {
+  if (
+    (!product.enableVariants && product.inventory === null) ||
+    (product.enableVariants && !selectedVariant)
+  ) {
     return null
   }
 

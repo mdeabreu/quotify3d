@@ -85,6 +85,17 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
     notFound()
   }
 
+  if (!user && quote.customer && quote.status === 'approved') {
+    return (
+      <p className="container py-12">
+        <Link className="underline" href={`/login?redirect=/quotes/${quote.id}`}>
+          Sign in to the account that requested this quote
+        </Link>{' '}
+        to review your approved items and check out.
+      </p>
+    )
+  }
+
   if (
     !user &&
     !quote.customer &&
