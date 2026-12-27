@@ -63,3 +63,44 @@ describe('customer quote presentation', () => {
     })
   })
 })
+
+describe('quote progress after automatic pricing fails', () => {
+  const failed = { gcodePrice: null, gcodeStatus: 'failed' }
+
+  it.each(['queued', 'collecting-context', 'slicing', 'parsing'])(
+    'keeps progress visible while another model is %s',
+    (gcodeStatus) => {
+      const items = [failed, { gcodePrice: null, gcodeStatus }]
+      expect(getCustomerQuoteStatusLabel('queued', items)).toBe('Creating estimate')
+      expect(getQuoteEstimateDisplay({ items, status: 'queued' })).toEqual({
+        amount: null,
+        label: 'Estimate pending',
+      })
+    },
+  )
+
+  it('replaces stale progress after failure while keeping the partial amount', () => {
+    const items = [failed, { gcodePrice: 125, gcodeStatus: 'sliced', quantity: 3 }]
+    expect(getCustomerQuoteStatusLabel('queued', items)).toBe('Manual pricing required')
+    expect(getQuoteEstimateDisplay({ items, status: 'queued' })).toEqual({
+      amount: 375,
+      label: 'Partial estimate',
+    })
+    expect(getCustomerQuoteStatusLabel('ready-for-review', items)).toBe('Submitted')
+  })
+
+  it('distinguishes missing prices from explicit zero overrides', () => {
+    const items = [{ gcodePrice: null, gcodeStatus: 'sliced' }]
+    expect(getCustomerQuoteStatusLabel('sliced', items)).toBe('Manual pricing required')
+    expect(getQuoteEstimateDisplay({ items, status: 'sliced' })).toEqual({
+      amount: null,
+      label: 'Manual pricing required',
+    })
+    const priced = [{ ...failed, gcodePrice: 0 }]
+    expect(getCustomerQuoteStatusLabel('approved', priced)).toBe('Approved')
+    expect(getQuoteEstimateDisplay({ items: priced, status: 'approved' })).toEqual({
+      amount: 0,
+      label: 'Total',
+    })
+  })
+})

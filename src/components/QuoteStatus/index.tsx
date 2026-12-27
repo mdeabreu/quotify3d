@@ -1,13 +1,14 @@
 import { QuoteStatus as StatusOptions } from '@/payload-types'
 import { cn } from '@/utilities/cn'
-import { getCustomerQuoteStatusLabel } from '@/utilities/quotes/presentation'
+import { type EstimateItem, getCustomerQuoteStatusLabel } from '@/utilities/quotes/presentation'
 
 type Props = {
+  items: EstimateItem[]
   status: StatusOptions
   className?: string
 }
 
-export const QuoteStatus: React.FC<Props> = ({ status, className }) => {
+export const QuoteStatus: React.FC<Props> = ({ status, className, items }) => {
   return (
     <div
       className={cn(
@@ -24,7 +25,7 @@ export const QuoteStatus: React.FC<Props> = ({ status, className }) => {
         },
       )}
     >
-      {getCustomerQuoteStatusLabel(status)}
+      {getCustomerQuoteStatusLabel(status, items)}
     </div>
   )
 }

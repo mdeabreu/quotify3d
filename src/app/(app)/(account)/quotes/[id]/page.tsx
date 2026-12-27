@@ -147,7 +147,7 @@ export default async function QuotePage({ params, searchParams }: PageProps) {
           {quote.status ? (
             <div className="grow max-w-1/3">
               <p className="mb-1 text-sm font-mono uppercase text-primary/50">Status</p>
-              <QuoteStatusBadge className="text-sm" status={quote.status} />
+              <QuoteStatusBadge items={workspaceItems} className="text-sm" status={quote.status} />
             </div>
           ) : null}
         </div>

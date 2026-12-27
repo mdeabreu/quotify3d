@@ -64,7 +64,11 @@ export const normalizeDraftForApply = (draft: ItemDraft): ItemDraft => {
   return {
     ...draft,
     sameColour,
-    slots: sameColour ? draft.slots.map((slot) => ({ ...slot, description: '' })) : draft.slots,
+    modelNote: draft.modelNote.trim(),
+    slots: draft.slots.map((slot) => ({
+      ...slot,
+      description: sameColour ? '' : slot.description.trim(),
+    })),
   }
 }
 

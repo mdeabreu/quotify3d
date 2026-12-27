@@ -7,9 +7,11 @@ import { formatDuration, formatWeight } from '@/utilities/formatPrintMetrics'
 import type { QuoteWorkspaceItem } from './types'
 
 export const EstimateSummary = ({
+  canSubmit = false,
   item,
   slicingDirty,
 }: {
+  canSubmit?: boolean
   item: QuoteWorkspaceItem
   slicingDirty: boolean
 }) => (
@@ -24,18 +26,26 @@ export const EstimateSummary = ({
     <div className="mt-2 grid gap-2 text-sm">
       <span className="inline-flex h-5 min-w-0 items-center gap-2 whitespace-nowrap">
         <ClockIcon className="size-4 shrink-0" />
-        {item.gcodeDuration !== null ? formatDuration(item.gcodeDuration) : 'Pending'}
+        {item.gcodeDuration !== null
+          ? formatDuration(item.gcodeDuration)
+          : item.gcodeStatus === 'failed'
+            ? 'Unavailable'
+            : 'Pending'}
       </span>
       <span className="inline-flex h-5 min-w-0 items-center gap-2 whitespace-nowrap">
         <WeightIcon className="size-4 shrink-0" />
-        {item.gcodeWeight !== null ? formatWeight(item.gcodeWeight) : 'Pending'}
+        {item.gcodeWeight !== null
+          ? formatWeight(item.gcodeWeight)
+          : item.gcodeStatus === 'failed'
+            ? 'Unavailable'
+            : 'Pending'}
       </span>
     </div>
-    {item.gcodeStatus === 'failed' ? (
+    {item.gcodeStatus === 'failed' && item.gcodePrice === null ? (
       <p className="mt-2 inline-flex items-center gap-2 text-sm text-amber-700">
         <AlertTriangleIcon className="size-4" />
-        We couldn&apos;t create an automatic estimate for this model. You can still submit it for
-        manual pricing.
+        We couldn&apos;t create an automatic estimate for this model.
+        {canSubmit ? ' Send it for review so we can price it manually.' : null}
       </p>
     ) : null}
   </div>
