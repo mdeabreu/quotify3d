@@ -26,7 +26,7 @@ export const QuoteItem: React.FC<Props> = ({ quote }) => {
             </time>
           </p>
 
-          {quote.status && <QuoteStatus status={quote.status} />}
+          {quote.status && <QuoteStatus items={quote.items} status={quote.status} />}
         </div>
 
         <p className="flex gap-2 text-xs text-primary/80">

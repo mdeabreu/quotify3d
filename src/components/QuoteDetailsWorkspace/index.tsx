@@ -29,7 +29,7 @@ import {
 import type { QuoteStatus } from '@/payload-types'
 import { useBranding } from '@/providers/Branding'
 import { cn } from '@/utilities/cn'
-import { getQuoteEstimateDisplay } from '@/utilities/quotes/presentation'
+import { getQuoteEstimateDisplay, isEstimateProcessing } from '@/utilities/quotes/presentation'
 import {
   AlertTriangleIcon,
   FilePlus2Icon,
@@ -65,7 +65,6 @@ import { QuoteItemEditor } from './QuoteItemEditor'
 export type { QuoteWorkspaceItem, QuoteWorkspaceSlot, SaveQuoteItemResult } from './types'
 
 const AUTO_REFRESH_INTERVAL_MS = 3000
-const IN_PROGRESS = new Set(['queued', 'collecting-context', 'slicing', 'parsing'])
 const TERMINAL = new Set(['sliced', 'failed'])
 export const shouldAutoRefreshQuote = ({
   editable,
@@ -143,10 +142,10 @@ const QuoteDetailsWorkspaceState = ({
   const [colourSlot, setColourSlot] = useState<number | null>(null)
   const [pending, startTransition] = useTransition()
   const activeItem = items.find((item) => item.id === activeID) ?? items[0]
+  const persistedDraft = createDraft(activeItem)
   const currentDraft = serializeDraft(draft)
   const dirty = currentDraft !== savedDraft
-  const slicingDirty =
-    serializeSlicingDraft(draft) !== serializeSlicingDraft(createDraft(activeItem))
+  const slicingDirty = serializeSlicingDraft(draft) !== serializeSlicingDraft(persistedDraft)
   const availableColours = useMemo(
     () =>
       uniqueOptions(
@@ -155,11 +154,11 @@ const QuoteDetailsWorkspaceState = ({
       ),
     [draft.filamentId, spoolOptions],
   )
-  const hasInProgress = items.some(
-    (item) => item.configured && IN_PROGRESS.has(item.gcodeStatus ?? ''),
-  )
+  const hasInProgress = items.some((item) => item.configured && isEstimateProcessing(item))
   const hasFailed = items.some((item) => item.gcodeStatus === 'failed')
-  const hasPendingPrices = items.some((item) => item.configured && item.gcodePrice === null)
+  const hasPendingPrices = items.some(
+    (item) => item.configured && item.gcodePrice === null && !TERMINAL.has(item.gcodeStatus ?? ''),
+  )
   const shouldRefresh = shouldAutoRefreshQuote({
     editable,
     hasFailedItems: hasFailed,
@@ -167,8 +166,13 @@ const QuoteDetailsWorkspaceState = ({
     hasPendingPrices,
     quoteStatus,
   })
+  // The action can finish before the refreshed items reach the review dialog.
+  const awaitingRefresh = !dirty && savedDraft !== serializeDraft(persistedDraft)
   const canSubmit =
     editable &&
+    !dirty &&
+    !pending &&
+    !awaitingRefresh &&
     items.length > 0 &&
     items.every((item) => item.configured && TERMINAL.has(item.gcodeStatus ?? ''))
   const estimate = getQuoteEstimateDisplay({ items, status: quoteStatus })
@@ -185,7 +189,7 @@ const QuoteDetailsWorkspaceState = ({
   if (!activeItem) return null
 
   const selectItem = (itemID: string) => {
-    if (itemID === activeItem.id) return
+    if (pending || awaitingRefresh || itemID === activeItem.id) return
     if (dirty && !window.confirm('Discard your unsaved changes and switch models?')) return
     const nextItem = items.find((item) => item.id === itemID)
     if (!nextItem) return
@@ -227,7 +231,13 @@ const QuoteDetailsWorkspaceState = ({
     formData.set('filamentSlots', JSON.stringify(draftToFormSlots(submittedDraft)))
     setSaveError(null)
     startTransition(async () => {
-      const result = await saveItemAction(formData)
+      let result
+      try {
+        result = await saveItemAction(formData)
+      } catch {
+        setSaveError('Could not save your changes. Please try again.')
+        return
+      }
       if (!result.success) {
         setSaveError(result.error)
         return
@@ -251,9 +261,8 @@ const QuoteDetailsWorkspaceState = ({
   }
 
   const discardDraft = () => {
-    const persisted = createDraft(activeItem)
     dispatchDraft({ item: activeItem, type: 'reset' })
-    setSavedDraft(serializeDraft(persisted))
+    setSavedDraft(serializeDraft(persistedDraft))
     setSaveError(null)
   }
 
@@ -267,7 +276,18 @@ const QuoteDetailsWorkspaceState = ({
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
-      <div className="grid min-h-[44rem] lg:grid-cols-[23rem_minmax(0,1fr)]">
+      {awaitingRefresh && !pending && (
+        <p className="p-4 text-sm">
+          Waiting for updated selections.{' '}
+          <button type="button" className="underline" onClick={() => window.location.reload()}>
+            Reload quote
+          </button>
+        </p>
+      )}
+      <fieldset
+        disabled={pending || awaitingRefresh}
+        className="grid min-h-[44rem] min-w-0 lg:grid-cols-[23rem_minmax(0,1fr)]"
+      >
         <aside className="border-b bg-background lg:border-r lg:border-b-0">
           <div className="flex items-center justify-between border-b px-4 py-4">
             <div>
@@ -349,7 +369,11 @@ const QuoteDetailsWorkspaceState = ({
                 aria-hidden={canSubmit}
                 className={cn('mt-2 min-h-4 text-xs text-primary/50', canSubmit && 'invisible')}
               >
-                Complete every model and wait for each estimate to finish.
+                {pending || awaitingRefresh
+                  ? 'Updating your saved selections…'
+                  : dirty
+                    ? 'Save or discard your changes before sending for review.'
+                    : 'Complete every model and wait for each estimate to finish.'}
               </p>
             ) : null}
           </div>
@@ -529,7 +553,7 @@ const QuoteDetailsWorkspaceState = ({
                 <p className="mt-2">{draft.quantity}</p>
               )}
             </div>
-            <EstimateSummary item={activeItem} slicingDirty={slicingDirty} />
+            <EstimateSummary item={activeItem} slicingDirty={slicingDirty} canSubmit={canSubmit} />
           </div>
 
           <div className="border-t p-5">
@@ -562,7 +586,7 @@ const QuoteDetailsWorkspaceState = ({
             </div>
           ) : null}
         </QuoteItemEditor>
-      </div>
+      </fieldset>
 
       <OptionDialog
         description="Changing material may clear colours that aren’t available in the new material."

@@ -10,7 +10,7 @@ const CUSTOMER_STATUS_LABELS: Record<QuoteStatus, string> = {
   sliced: 'Estimate ready',
 }
 
-type EstimateItem = {
+export type EstimateItem = {
   gcodePrice?: number | null
   gcodeStatus?: string | null
   quantity?: number | null
@@ -26,7 +26,24 @@ export type QuoteEstimateDisplay = {
     | 'Total'
 }
 
-export const getCustomerQuoteStatusLabel = (status: QuoteStatus) => CUSTOMER_STATUS_LABELS[status]
+const processing = new Set(['queued', 'collecting-context', 'slicing', 'parsing'])
+
+export const requiresManualPrice = (item: EstimateItem) =>
+  (item.gcodeStatus === 'failed' || item.gcodeStatus === 'sliced') &&
+  typeof item.gcodePrice !== 'number'
+
+export const isEstimateProcessing = (item: EstimateItem) => processing.has(item.gcodeStatus ?? '')
+
+export const getCustomerQuoteStatusLabel = (status: QuoteStatus, items: EstimateItem[] = []) => {
+  if (status === 'new' || status === 'queued' || status === 'sliced') {
+    if (items.some(isEstimateProcessing)) return CUSTOMER_STATUS_LABELS.queued
+    if (items.some(requiresManualPrice)) return 'Manual pricing required'
+    if (items.length && items.every((item) => typeof item.gcodePrice === 'number')) {
+      return CUSTOMER_STATUS_LABELS.sliced
+    }
+  }
+  return CUSTOMER_STATUS_LABELS[status]
+}
 
 export const getQuoteListActionLabel = (status: QuoteStatus) => {
   if (status === 'new' || status === 'queued' || status === 'sliced') return 'Continue quote'
@@ -47,9 +64,10 @@ export const getQuoteEstimateDisplay = ({
   if (pricedItems.length === 0) {
     return {
       amount: null,
-      label: items.some((item) => item.gcodeStatus === 'failed')
-        ? 'Manual pricing required'
-        : 'Estimate pending',
+      label:
+        !items.some(isEstimateProcessing) && items.some(requiresManualPrice)
+          ? 'Manual pricing required'
+          : 'Estimate pending',
     }
   }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { Price } from '@/components/Price'
+import { requiresManualPrice } from '@/utilities/quotes/presentation'
 import { cn } from '@/utilities/cn'
 import { AlertTriangleIcon } from 'lucide-react'
 
@@ -9,8 +10,9 @@ import type { QuoteWorkspaceItem } from './types'
 
 export const getQuoteItemState = (item: QuoteWorkspaceItem) => {
   if (!item.configured) return { label: 'Setup needed', showWarning: true, tone: 'text-amber-700' }
-  if (item.gcodeStatus === 'failed')
+  if (requiresManualPrice(item))
     return { label: 'Manual pricing', showWarning: false, tone: 'text-amber-700' }
+  if (item.gcodeStatus === 'failed') return { label: 'Price available', tone: 'text-green-700' }
   if (item.gcodeStatus === 'sliced') return { label: 'Estimate ready', tone: 'text-green-700' }
   return { label: 'Estimating', tone: 'text-primary/60' }
 }
@@ -68,7 +70,7 @@ export const QuoteItemList = ({
             <span>Qty {item.quantity}</span>
             {item.configured && item.gcodePrice !== null ? (
               <Price amount={item.gcodePrice * item.quantity} currencyCode={currencyCode} />
-            ) : item.gcodeStatus === 'failed' ? (
+            ) : requiresManualPrice(item) ? (
               <span className="min-w-20 text-right text-amber-700">Manual pricing</span>
             ) : (
               <span className="min-w-20 text-right text-primary/45">Pending</span>

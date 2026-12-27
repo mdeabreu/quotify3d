@@ -57,10 +57,10 @@ export const SubmissionDialog = ({
                 {item.filamentLabel} · {item.processLabel} · Qty {item.quantity}
               </p>
             </div>
-            {item.gcodeStatus === 'failed' ? (
+            {item.gcodePrice === null ? (
               <span className="text-sm text-amber-700">Manual pricing</span>
             ) : (
-              <Price amount={(item.gcodePrice ?? 0) * item.quantity} currencyCode={currencyCode} />
+              <Price amount={item.gcodePrice * item.quantity} currencyCode={currencyCode} />
             )}
           </div>
         ))}
@@ -80,7 +80,9 @@ export const SubmissionDialog = ({
           />
         </div>
         <DialogFooter className="mt-5">
-          <Button type="submit">Send quote request</Button>
+          <Button disabled={!canSubmit} type="submit">
+            Send quote request
+          </Button>
         </DialogFooter>
       </form>
     </DialogContent>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -175,6 +175,83 @@ describe('QuoteDetailsWorkspace', () => {
     expect(screen.getByText(/We couldn't create an automatic estimate/).className).toContain(
       'text-amber-700',
     )
+  })
+
+  describe('reviewing saved selections', () => {
+    const ready = item({
+      configured: true,
+      filamentId: '1',
+      filamentLabel: 'PLA',
+      filamentSlots: [{ colourId: '10', colourLabel: 'Red', description: '', hex: '#ff0000' }],
+      gcodePrice: 10,
+      gcodeStatus: 'sliced',
+      modelSlotCount: 1,
+      processId: '20',
+      processLabel: 'Standard',
+    })
+    const setup = { ...props, items: [ready], quoteStatus: 'sliced' as const }
+    const button = (name: string) => screen.getByRole('button', { name })
+    const review = () => button('Send for review')
+
+    it('reviews one copy after discarding an unsaved second copy', () => {
+      render(<QuoteDetailsWorkspace {...setup} />)
+      fireEvent.click(button('+'))
+      expect(review().hasAttribute('disabled')).toBe(true)
+      fireEvent.click(review())
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.click(button('Discard changes'))
+      fireEvent.click(review())
+      expect(within(screen.getByRole('dialog')).getByText(/Qty 1/)).toBeTruthy()
+    })
+
+    it('waits for the save and reviews the two persisted copies', async () => {
+      let finish!: () => void
+      const saveItemAction = vi.fn(async (_data: FormData) => {
+        await new Promise<void>((resolve) => {
+          finish = resolve
+        })
+        return { success: true as const }
+      })
+      const view = render(<QuoteDetailsWorkspace {...setup} saveItemAction={saveItemAction} />)
+      fireEvent.click(button('+'))
+      fireEvent.click(button('Save changes'))
+      expect(saveItemAction.mock.calls[0][0].get('quantity')).toBe('2')
+      expect(review().hasAttribute('disabled')).toBe(true)
+      finish()
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce())
+      expect(review().hasAttribute('disabled')).toBe(true)
+      await screen.findByRole('button', { name: 'Reload quote' })
+      expect(button('+').matches(':disabled')).toBe(true)
+      expect(button('Discard changes').matches(':disabled')).toBe(true)
+      view.rerender(<QuoteDetailsWorkspace {...setup} items={[{ ...ready, quantity: 2 }]} />)
+      await waitFor(() => expect(review().hasAttribute('disabled')).toBe(false))
+      fireEvent.click(review())
+      expect(within(screen.getByRole('dialog')).getByText(/Qty 2/)).toBeTruthy()
+    })
+
+    it('preserves changed notes after a failed save and blocks review', async () => {
+      const saveItemAction = async () => ({ success: false as const, error: 'Please retry' })
+      render(<QuoteDetailsWorkspace {...setup} saveItemAction={saveItemAction} />)
+      fireEvent.change(screen.getByLabelText(/Notes for this model/), {
+        target: { value: 'Keep upright' },
+      })
+      expect(review().hasAttribute('disabled')).toBe(true)
+      fireEvent.click(button('Save changes'))
+      await screen.findByText('Please retry')
+      expect(screen.getByDisplayValue('Keep upright')).toBeTruthy()
+      expect(review().hasAttribute('disabled')).toBe(true)
+      expect(button('Save changes').hasAttribute('disabled')).toBe(false)
+      expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('requires saving or discarding a different colour', () => {
+      render(<QuoteDetailsWorkspace {...setup} />)
+      fireEvent.click(screen.getAllByRole('button', { name: 'Change' })[1])
+      fireEvent.click(screen.getByRole('button', { name: /Black/ }))
+      expect(review().hasAttribute('disabled')).toBe(true)
+      fireEvent.click(button('Discard changes'))
+      expect(review().hasAttribute('disabled')).toBe(false)
+    })
   })
 
   it('enables final review once every item is terminal', () => {
