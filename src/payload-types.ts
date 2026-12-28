@@ -116,12 +116,17 @@ export interface Config {
       orders: 'orders';
       cart: 'carts';
       addresses: 'addresses';
+      quotes: 'quotes';
+      models: 'models';
     };
     colours: {
       spools: 'spools';
     };
     filaments: {
       spools: 'spools';
+    };
+    quotes: {
+      products: 'products';
     };
     vendors: {
       spools: 'spools';
@@ -258,6 +263,16 @@ export interface User {
   };
   addresses?: {
     docs?: (number | Address)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  quotes?: {
+    docs?: (number | Quote)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  models?: {
+    docs?: (number | Model)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -1124,6 +1139,11 @@ export interface Quote {
    * Optional customer-facing notes shown on approved or rejected quotes, such as pricing changes, printability context, or why a request could not be quoted.
    */
   adminNotes?: string | null;
+  products?: {
+    docs?: (number | Product)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -1933,6 +1953,8 @@ export interface UsersSelect<T extends boolean = true> {
   orders?: T;
   cart?: T;
   addresses?: T;
+  quotes?: T;
+  models?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -2394,6 +2416,7 @@ export interface QuotesSelect<T extends boolean = true> {
       };
   notes?: T;
   adminNotes?: T;
+  products?: T;
   updatedAt?: T;
   createdAt?: T;
 }

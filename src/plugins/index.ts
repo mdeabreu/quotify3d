@@ -134,6 +134,12 @@ export const plugins: Plugin[] = [
     carts: {
       cartsCollectionOverride: ({ defaultCollection }) => ({
         ...defaultCollection,
+        admin: {
+          ...defaultCollection.admin,
+          group: 'System',
+          useAsTitle: 'id',
+          defaultColumns: ['id', 'status', 'customer', 'subtotal', 'updatedAt'],
+        },
         hooks: {
           ...defaultCollection.hooks,
           beforeValidate: [
@@ -195,6 +201,29 @@ export const plugins: Plugin[] = [
     orders: {
       ordersCollectionOverride: ({ defaultCollection }) => ({
         ...defaultCollection,
+        admin: {
+          ...defaultCollection.admin,
+          group: 'Workshop',
+          useAsTitle: 'id',
+          defaultColumns: [
+            'id',
+            'status',
+            'readyForPickup',
+            'customer',
+            'customerEmail',
+            'amount',
+            'createdAt',
+          ],
+          listSearchableFields: [
+            'id',
+            'customerEmail',
+            'customer.name',
+            'customer.email',
+            'pickupContact.firstName',
+            'pickupContact.lastName',
+            'pickupContact.phone',
+          ],
+        },
         hooks: {
           ...defaultCollection.hooks,
           beforeValidate: [
@@ -329,6 +358,20 @@ export const plugins: Plugin[] = [
     transactions: {
       transactionsCollectionOverride: ({ defaultCollection }) => ({
         ...defaultCollection,
+        admin: {
+          ...defaultCollection.admin,
+          group: 'System',
+          defaultColumns: [
+            'id',
+            'status',
+            'order',
+            'customer',
+            'customerEmail',
+            'amount',
+            'createdAt',
+          ],
+          listSearchableFields: ['id', 'customerEmail', 'stripe.paymentIntentID'],
+        },
         fields: [
           ...defaultCollection.fields,
           ...fulfillmentFields({ includeLegacyShipping: true, readOnly: true }),

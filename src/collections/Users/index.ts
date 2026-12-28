@@ -92,7 +92,7 @@ export const Users: CollectionConfig = {
       on: 'customer',
       admin: {
         allowCreate: false,
-        defaultColumns: ['id', 'createdAt', 'total', 'currency', 'items'],
+        defaultColumns: ['id', 'createdAt', 'amount', 'currency', 'items'],
       },
     },
     {
@@ -102,7 +102,7 @@ export const Users: CollectionConfig = {
       on: 'customer',
       admin: {
         allowCreate: false,
-        defaultColumns: ['id', 'createdAt', 'total', 'currency', 'items'],
+        defaultColumns: ['id', 'createdAt', 'subtotal', 'currency', 'items'],
       },
     },
     {
@@ -113,6 +113,34 @@ export const Users: CollectionConfig = {
       admin: {
         allowCreate: false,
         defaultColumns: ['id'],
+      },
+    },
+    {
+      name: 'quotes',
+      type: 'join',
+      collection: 'quotes',
+      on: 'customer',
+      access: { read: adminOnlyFieldAccess },
+      defaultLimit: 5,
+      defaultSort: '-updatedAt',
+      maxDepth: 0,
+      admin: {
+        allowCreate: false,
+        defaultColumns: ['id', 'status', 'subtotal', 'updatedAt'],
+      },
+    },
+    {
+      name: 'models',
+      type: 'join',
+      collection: 'models',
+      on: 'customer',
+      access: { read: adminOnlyFieldAccess },
+      defaultLimit: 5,
+      defaultSort: '-createdAt',
+      maxDepth: 0,
+      admin: {
+        allowCreate: false,
+        defaultColumns: ['originalFilename', 'createdAt'],
       },
     },
   ],

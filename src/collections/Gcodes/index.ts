@@ -29,8 +29,9 @@ export const Gcodes: CollectionConfig = {
     update: adminOnly,
   },
   admin: {
-    group: 'Jobs',
-    defaultColumns: ['id', 'status', 'quote', 'quoteItemID', 'model', 'filament', 'process', 'machine'],
+    group: 'System',
+    defaultColumns: ['id', 'status', 'quote', 'model', 'machine', 'updatedAt'],
+    listSearchableFields: ['id', 'quoteItemID', 'model.originalFilename'],
   },
   fields: [
     {

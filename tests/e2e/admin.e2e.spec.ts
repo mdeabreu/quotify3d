@@ -25,6 +25,22 @@ test.describe('Admin Panel', () => {
     await expect(dashboardArtifact).toBeVisible()
   })
 
+  test('keeps Workshop and System links on their existing collection routes', async () => {
+    await page.goto('http://localhost:3000/admin')
+    const groups = {
+      Workshop: ['quotes', 'orders', 'models'],
+      System: ['gcodes', 'carts', 'transactions'],
+    }
+    for (const [group, slugs] of Object.entries(groups)) {
+      for (const slug of slugs) {
+        await expect(page.locator(`#nav-group-${group} #nav-${slug}`)).toHaveAttribute(
+          'href',
+          `/admin/collections/${slug}`,
+        )
+      }
+    }
+  })
+
   test('can navigate to list view', async () => {
     await page.goto('http://localhost:3000/admin/collections/users')
     await expect(page).toHaveURL('http://localhost:3000/admin/collections/users')

@@ -41,8 +41,9 @@ export const Quotes: CollectionConfig = {
     update: adminOrCustomerOwner,
   },
   admin: {
-    defaultColumns: ['id', 'status', 'subtotal', 'customer', 'customerEmail'],
-    group: 'Jobs',
+    defaultColumns: ['id', 'status', 'customer', 'customerEmail', 'subtotal', 'updatedAt'],
+    group: 'Workshop',
+    listSearchableFields: ['id', 'customerEmail', 'customer.name', 'customer.email', 'notes'],
   },
   fields: [
     {
@@ -150,6 +151,25 @@ export const Quotes: CollectionConfig = {
               admin: {
                 description:
                   'Optional customer-facing notes shown on approved or rejected quotes, such as pricing changes, printability context, or why a request could not be quoted.',
+              },
+            },
+          ],
+        },
+        {
+          label: 'Products',
+          fields: [
+            {
+              name: 'products',
+              label: 'Generated products',
+              type: 'join',
+              collection: 'products',
+              on: 'quote',
+              access: { read: adminOnlyFieldAccess },
+              defaultLimit: 5,
+              maxDepth: 0,
+              admin: {
+                allowCreate: false,
+                defaultColumns: ['title', 'priceInCAD', '_status'],
               },
             },
           ],
