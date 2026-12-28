@@ -90,6 +90,7 @@ export interface Config {
     processes: Process;
     models: Model;
     quotes: Quote;
+    prints: Print;
     gcodes: Gcode;
     spools: Spool;
     vendors: Vendor;
@@ -152,6 +153,7 @@ export interface Config {
     processes: ProcessesSelect<false> | ProcessesSelect<true>;
     models: ModelsSelect<false> | ModelsSelect<true>;
     quotes: QuotesSelect<false> | QuotesSelect<true>;
+    prints: PrintsSelect<false> | PrintsSelect<true>;
     gcodes: GcodesSelect<false> | GcodesSelect<true>;
     spools: SpoolsSelect<false> | SpoolsSelect<true>;
     vendors: VendorsSelect<false> | VendorsSelect<true>;
@@ -1638,6 +1640,31 @@ export interface Address {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "prints".
+ */
+export interface Print {
+  id: number;
+  _order?: string | null;
+  name: string;
+  sourceURL?: string | null;
+  status: 'planning' | 'queued' | 'printing' | 'completed' | 'cancelled';
+  /**
+   * Leave blank to use the current time.
+   */
+  completedAt?: string | null;
+  purpose: 'personal' | 'gift' | 'customer' | 'other';
+  /**
+   * Optional name or email. Saving a print sends no notifications.
+   */
+  recipient?: string | null;
+  sourceModels?: (number | Model)[] | null;
+  notes?: string | null;
+  order?: (number | null) | Order;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "coupon-redemptions".
  */
 export interface CouponRedemption {
@@ -1840,6 +1867,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'quotes';
         value: number | Quote;
+      } | null)
+    | ({
+        relationTo: 'prints';
+        value: number | Print;
       } | null)
     | ({
         relationTo: 'gcodes';
@@ -2417,6 +2448,24 @@ export interface QuotesSelect<T extends boolean = true> {
   notes?: T;
   adminNotes?: T;
   products?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "prints_select".
+ */
+export interface PrintsSelect<T extends boolean = true> {
+  _order?: T;
+  name?: T;
+  sourceURL?: T;
+  status?: T;
+  completedAt?: T;
+  purpose?: T;
+  recipient?: T;
+  sourceModels?: T;
+  notes?: T;
+  order?: T;
   updatedAt?: T;
   createdAt?: T;
 }

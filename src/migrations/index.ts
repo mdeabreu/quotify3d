@@ -12,6 +12,7 @@ import * as migration_20260922_055552_pickup_fulfillment from './20260922_055552
 import * as migration_20261009_145057_payload_3_90_2 from './20261009_145057_payload_3_90_2'
 import * as migration_20261127_205400_order_feedback_email from './20261127_205400_order_feedback_email'
 import * as migration_20261208_000314_site_settings_google_analytics from './20261208_000314_site_settings_google_analytics'
+import * as migration_20261228_010043_workshop_prints from './20261228_010043_workshop_prints'
 
 export const migrations = [
   {
@@ -83,5 +84,10 @@ export const migrations = [
     up: migration_20261208_000314_site_settings_google_analytics.up,
     down: migration_20261208_000314_site_settings_google_analytics.down,
     name: '20261208_000314_site_settings_google_analytics',
+  },
+  {
+    up: migration_20261228_010043_workshop_prints.up,
+    down: migration_20261228_010043_workshop_prints.down,
+    name: '20261228_010043_workshop_prints',
   },
 ]
