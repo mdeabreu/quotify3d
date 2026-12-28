@@ -17,6 +17,7 @@ import { sendOrderFeedbackEmail } from '@/collections/Orders/hooks/sendOrderFeed
 import { sendOrderReadyForPickupEmail } from '@/collections/Orders/hooks/sendOrderReadyForPickupEmail'
 import { ProductsCollection } from '@/collections/Products'
 import { currenciesConfig } from '@/config/currencies'
+import { printJoin } from '@/fields/printJoin'
 import { fulfillmentFields } from '@/fields/fulfillment'
 import { Page, Product, Transaction } from '@/payload-types'
 import {
@@ -242,6 +243,7 @@ export const plugins: Plugin[] = [
         fields: [
           ...defaultCollection.fields,
           ...fulfillmentFields({ includeLegacyShipping: true, readOnly: true }),
+          printJoin('prints', 'order', 'Prints'),
           {
             name: 'readyForPickup',
             type: 'checkbox',

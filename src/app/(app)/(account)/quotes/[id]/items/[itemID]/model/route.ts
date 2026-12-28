@@ -37,7 +37,7 @@ export const GET = async (
     depth: 0,
     overrideAccess: true,
   })
-  if (!model.filename) return new Response('Not found', { status: 404 })
+  if (model.kind !== 'source' || !model.filename) return new Response('Not found', { status: 404 })
 
   try {
     const data = await readFile(path.join(process.cwd(), 'data', 'models', model.filename))

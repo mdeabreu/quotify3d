@@ -1,4 +1,5 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
+import { isRetainedByPrint } from '@/utilities/quotes/retainedModel'
 
 import type { Model, User } from '@/payload-types'
 
@@ -72,14 +73,18 @@ export const cleanupUploadedModels = async (payload: Payload, models: Model[]) =
 export const deleteModelIfUnreferenced = async ({
   modelID,
   payload,
+  req,
 }: {
+  req?: PayloadRequest
   modelID: number
   payload: Payload
 }) => {
   try {
-    const [quotes, gcodes] = await Promise.all([
+    const [retained, quotes, gcodes] = await Promise.all([
+      isRetainedByPrint(payload, modelID, req),
       payload.find({
         collection: 'quotes',
+        req,
         depth: 0,
         limit: 1,
         overrideAccess: true,
@@ -87,6 +92,7 @@ export const deleteModelIfUnreferenced = async ({
       }),
       payload.find({
         collection: 'gcodes',
+        req,
         depth: 0,
         limit: 1,
         overrideAccess: true,
@@ -94,9 +100,9 @@ export const deleteModelIfUnreferenced = async ({
       }),
     ])
 
-    if (quotes.totalDocs > 0 || gcodes.totalDocs > 0) return false
+    if (retained || quotes.totalDocs > 0 || gcodes.totalDocs > 0) return false
 
-    await payload.delete({ collection: 'models', id: modelID, overrideAccess: true })
+    await payload.delete({ collection: 'models', id: modelID, req, overrideAccess: true })
     return true
   } catch (error) {
     payload.logger.warn({ err: error, modelID }, 'Could not delete unreferenced quote model')

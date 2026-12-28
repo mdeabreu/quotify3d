@@ -6,6 +6,7 @@ import {
   type PayloadRequest,
 } from 'payload'
 
+import { isRetainedByPrint } from './retainedModel'
 import { checkRole } from '@/access/utilities'
 import { getApprovedPrice } from '@/collections/Quotes/hooks/ensurePricedItemsBeforeApproval'
 import { getSlicingSelectionKey } from '@/lib/quotes/quoteItemConfiguration'
@@ -202,6 +203,9 @@ const protectReferencedAsset = async (
     where: { and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }] },
   })
   if (result.docs.length) throw frozen()
+  if (field === 'model' && (await isRetainedByPrint(req.payload, id, req))) {
+    throw new APIError('This model is in use. Upload a separate file instead.', 409)
+  }
 }
 
 export const guardApprovedSlice: CollectionBeforeChangeHook<Gcode> = async ({
@@ -209,7 +213,7 @@ export const guardApprovedSlice: CollectionBeforeChangeHook<Gcode> = async ({
   data,
   originalDoc,
 }) => {
-  if (originalDoc) await protectReferencedAsset(req, 'gcode', originalDoc.id)
+  if (originalDoc?.id != null) await protectReferencedAsset(req, 'gcode', originalDoc.id)
   return data
 }
 
@@ -237,7 +241,7 @@ export const guardApprovedModel: CollectionBeforeChangeHook = async ({
   originalDoc,
   data,
 }) => {
-  if (originalDoc) await protectReferencedAsset(req, 'model', originalDoc.id)
+  if (originalDoc?.id != null) await protectReferencedAsset(req, 'model', originalDoc.id)
   return data
 }
 

@@ -126,6 +126,10 @@ export interface Config {
     filaments: {
       spools: 'spools';
     };
+    models: {
+      sourcePrints: 'prints';
+      preparedPrints: 'prints';
+    };
     quotes: {
       products: 'products';
     };
@@ -137,6 +141,9 @@ export interface Config {
     };
     products: {
       variants: 'variants';
+    };
+    orders: {
+      prints: 'prints';
     };
   };
   collectionsSelect: {
@@ -363,6 +370,11 @@ export interface Order {
     firstName?: string | null;
     lastName?: string | null;
     phone?: string | null;
+  };
+  prints?: {
+    docs?: (number | Print)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
   };
   /**
    * Checking this sends pickup instructions to the customer and cannot be undone.
@@ -1155,6 +1167,10 @@ export interface Quote {
  */
 export interface Model {
   id: number;
+  /**
+   * Personal files and prepared projects are private. Upload a new file to change its kind.
+   */
+  kind?: ('source' | 'personal' | 'prepared') | null;
   originalFilename?: string | null;
   /**
    * Detected filament slots. Multi-colour 3MF files may have more than one.
@@ -1165,6 +1181,16 @@ export interface Model {
    * Used when the requester is not logged in.
    */
   customerEmail?: string | null;
+  sourcePrints?: {
+    docs?: (number | Print)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  preparedPrints?: {
+    docs?: (number | Print)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1176,6 +1202,41 @@ export interface Model {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "prints".
+ */
+export interface Print {
+  id: number;
+  _order?: string | null;
+  name: string;
+  sourceURL?: string | null;
+  status: 'planning' | 'queued' | 'printing' | 'completed' | 'cancelled';
+  /**
+   * Leave blank to use the current time.
+   */
+  completedAt?: string | null;
+  purpose: 'personal' | 'gift' | 'customer' | 'other';
+  /**
+   * Optional name or email. Saving a print sends no notifications.
+   */
+  recipient?: string | null;
+  sourceModels?: (number | Model)[] | null;
+  /**
+   * The prepared 3MF used for printing.
+   */
+  preparedProject?: (number | null) | Model;
+  estimatedWeight?: number | null;
+  estimatedDuration?: number | null;
+  /**
+   * Reference value only. This does not change the amount paid.
+   */
+  estimatedRetailValue?: number | null;
+  notes?: string | null;
+  order?: (number | null) | Order;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1635,31 +1696,6 @@ export interface Address {
     | 'SE'
     | 'CH';
   phone?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "prints".
- */
-export interface Print {
-  id: number;
-  _order?: string | null;
-  name: string;
-  sourceURL?: string | null;
-  status: 'planning' | 'queued' | 'printing' | 'completed' | 'cancelled';
-  /**
-   * Leave blank to use the current time.
-   */
-  completedAt?: string | null;
-  purpose: 'personal' | 'gift' | 'customer' | 'other';
-  /**
-   * Optional name or email. Saving a print sends no notifications.
-   */
-  recipient?: string | null;
-  sourceModels?: (number | Model)[] | null;
-  notes?: string | null;
-  order?: (number | null) | Order;
   updatedAt: string;
   createdAt: string;
 }
@@ -2393,10 +2429,13 @@ export interface ProcessesSelect<T extends boolean = true> {
  * via the `definition` "models_select".
  */
 export interface ModelsSelect<T extends boolean = true> {
+  kind?: T;
   originalFilename?: T;
   filamentSlotCount?: T;
   customer?: T;
   customerEmail?: T;
+  sourcePrints?: T;
+  preparedPrints?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -2464,6 +2503,10 @@ export interface PrintsSelect<T extends boolean = true> {
   purpose?: T;
   recipient?: T;
   sourceModels?: T;
+  preparedProject?: T;
+  estimatedWeight?: T;
+  estimatedDuration?: T;
+  estimatedRetailValue?: T;
   notes?: T;
   order?: T;
   updatedAt?: T;
@@ -2931,6 +2974,7 @@ export interface OrdersSelect<T extends boolean = true> {
         lastName?: T;
         phone?: T;
       };
+  prints?: T;
   readyForPickup?: T;
   readyForPickupAt?: T;
   readyForPickupEmailSentAt?: T;

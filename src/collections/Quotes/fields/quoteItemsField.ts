@@ -29,17 +29,10 @@ export const quoteItemsField = (): Field => ({
           admin: {
             width: '60%',
           },
-          filterOptions: ({ data }) => {
-            if (data.customer) {
-              return {
-                customer: {
-                  equals: data.customer,
-                },
-              }
-            }
-
-            return true
-          },
+          filterOptions: ({ data }) => ({
+            kind: { equals: 'source' },
+            ...(data.customer ? { customer: { equals: data.customer } } : {}),
+          }),
         },
         {
           name: 'quantity',
