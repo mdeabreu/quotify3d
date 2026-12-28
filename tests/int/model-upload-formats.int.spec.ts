@@ -4,24 +4,26 @@ import { describe, expect, it } from 'vitest'
 import { Models } from '@/collections/Models'
 import { getUnsupportedModelFilenames, isSupportedModelFilename } from '@/lib/modelUploadFormats'
 
-const beforeOperation = Models.hooks?.beforeOperation?.[0]
+const beforeOperation = Models.hooks?.beforeOperation
 
 if (!beforeOperation) {
   throw new Error('Models collection must define an upload validation hook.')
 }
 
-const runModelUploadHook = (filename: string) =>
-  beforeOperation({
-    args: {
-      data: {},
-    },
-    operation: 'create',
-    req: {
-      file: {
-        name: filename,
+const runModelUploadHook = async (filename: string) => {
+  for (const hook of beforeOperation)
+    await hook({
+      args: {
+        data: {},
       },
-    },
-  } as never)
+      operation: 'create',
+      req: {
+        file: {
+          name: filename,
+        },
+      },
+    } as never)
+}
 
 describe('model upload formats', () => {
   it('accepts supported extensions regardless of case', () => {
@@ -36,8 +38,8 @@ describe('model upload formats', () => {
     ).toEqual(['invoice.pdf', 'archive.zip'])
   })
 
-  it('enforces supported extensions in the Models collection', () => {
-    expect(() => runModelUploadHook('invoice.pdf')).toThrow(APIError)
-    expect(() => runModelUploadHook('part.STL')).not.toThrow()
+  it('enforces supported extensions in the Models collection', async () => {
+    await expect(runModelUploadHook('invoice.pdf')).rejects.toThrow(APIError)
+    await expect(runModelUploadHook('part.STL')).resolves.toBeUndefined()
   })
 })

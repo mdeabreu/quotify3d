@@ -53,7 +53,7 @@ export const deleteQuoteGcodes: CollectionBeforeDeleteHook = async ({ id, req })
 export const deleteQuoteModels: CollectionAfterDeleteHook = async ({ doc, req }) => {
   await Promise.all(
     getModelIDs(doc as Quote).map((modelID) =>
-      deleteModelIfUnreferenced({ modelID, payload: req.payload }),
+      deleteModelIfUnreferenced({ modelID, payload: req.payload, req }),
     ),
   )
 }

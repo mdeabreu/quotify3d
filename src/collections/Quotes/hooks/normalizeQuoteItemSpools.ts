@@ -1,4 +1,4 @@
-import type { CollectionBeforeValidateHook } from 'payload'
+import { APIError, type CollectionBeforeValidateHook } from 'payload'
 
 import { toNumericRelationID } from '@/lib/spoolAvailability'
 
@@ -83,6 +83,10 @@ const getModelFilamentSlotCount = async ({
     req,
     overrideAccess: true,
   })
+
+  if (model.kind && model.kind !== 'source') {
+    throw new APIError('Select a quote source file.', 400)
+  }
 
   return typeof model.filamentSlotCount === 'number' && model.filamentSlotCount > 0
     ? Math.floor(model.filamentSlotCount)

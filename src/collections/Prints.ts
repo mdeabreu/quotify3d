@@ -1,5 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
+import { amountField } from '@payloadcms/plugin-ecommerce'
+
+import { currenciesConfig } from '@/config/currencies'
 import { adminOnly } from '@/access/adminOnly'
 
 export const Prints: CollectionConfig = {
@@ -31,6 +34,7 @@ export const Prints: CollectionConfig = {
       name: 'status',
       type: 'select',
       defaultValue: 'planning',
+      hooks: { beforeDuplicate: [() => 'planning'] },
       required: true,
       options: [
         { label: 'Planning', value: 'planning' },
@@ -42,6 +46,7 @@ export const Prints: CollectionConfig = {
     },
     {
       name: 'completedAt',
+      hooks: { beforeDuplicate: [() => null] },
       type: 'date',
       admin: {
         condition: (_, siblingData) => siblingData.status === 'completed',
@@ -53,6 +58,7 @@ export const Prints: CollectionConfig = {
       name: 'purpose',
       type: 'select',
       defaultValue: 'personal',
+      hooks: { beforeDuplicate: [() => 'personal'] },
       required: true,
       options: [
         { label: 'Personal', value: 'personal' },
@@ -63,6 +69,7 @@ export const Prints: CollectionConfig = {
     },
     {
       name: 'recipient',
+      hooks: { beforeDuplicate: [() => null] },
       type: 'text',
       admin: {
         description: 'Optional name or email. Saving a print sends no notifications.',
@@ -73,10 +80,51 @@ export const Prints: CollectionConfig = {
       type: 'relationship',
       relationTo: 'models',
       hasMany: true,
+      filterOptions: { kind: { not_equals: 'prepared' } },
     },
-    { name: 'notes', type: 'textarea' },
+    {
+      name: 'preparedProject',
+      type: 'relationship',
+      relationTo: 'models',
+      filterOptions: { kind: { equals: 'prepared' } },
+      admin: { description: 'When uploading, choose Prepared project (3MF) as the file kind.' },
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'estimatedWeight',
+          label: 'Estimated weight (g)',
+          type: 'number',
+          min: 0,
+        },
+        {
+          name: 'estimatedDuration',
+          label: 'Estimated duration (seconds)',
+          type: 'number',
+          min: 0,
+        },
+        amountField({
+          currenciesConfig,
+          overrides: {
+            name: 'estimatedRetailValue',
+            label: 'Estimated retail value (CAD)',
+            min: 0,
+            admin: {
+              description: 'Reference value only. This does not change the amount paid.',
+            },
+          },
+        }),
+      ],
+    },
+    {
+      name: 'notes',
+      type: 'textarea',
+      hooks: { beforeDuplicate: [() => null] },
+    },
     {
       name: 'order',
+      hooks: { beforeDuplicate: [() => null] },
       type: 'relationship',
       relationTo: 'orders',
       admin: { allowCreate: false },
