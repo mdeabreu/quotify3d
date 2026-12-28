@@ -1224,7 +1224,7 @@ export interface Print {
   recipient?: string | null;
   sourceModels?: (number | Model)[] | null;
   /**
-   * The prepared 3MF used for printing.
+   * When uploading, choose Prepared project (3MF) as the file kind.
    */
   preparedProject?: (number | null) | Model;
   estimatedWeight?: number | null;

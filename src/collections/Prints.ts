@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { amountField } from '@payloadcms/plugin-ecommerce'
 
 import { currenciesConfig } from '@/config/currencies'
+import { checkStatusAction } from '@/hooks/checkStatusAction'
 import { adminOnly } from '@/access/adminOnly'
 
 export const Prints: CollectionConfig = {
@@ -43,6 +44,25 @@ export const Prints: CollectionConfig = {
         { label: 'Completed', value: 'completed' },
         { label: 'Cancelled', value: 'cancelled' },
       ],
+    },
+    {
+      name: 'statusAction',
+      type: 'ui',
+      admin: {
+        disableListColumn: true,
+        components: {
+          Field: {
+            path: '@/components/admin/NextStatus#NextStatus',
+            clientProps: {
+              actions: {
+                planning: { label: 'Queue print', next: 'queued' },
+                queued: { label: 'Start printing', next: 'printing' },
+                printing: { label: 'Mark completed', next: 'completed' },
+              },
+            },
+          },
+        },
+      },
     },
     {
       name: 'completedAt',
@@ -131,6 +151,7 @@ export const Prints: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeValidate: [checkStatusAction],
     beforeChange: [
       ({ data, originalDoc }) => {
         const status = data.status ?? originalDoc?.status
