@@ -126,6 +126,14 @@ export const Quotes: CollectionConfig = {
         {
           label: 'Request details',
           fields: [
+            {
+              name: 'savedItemReview',
+              type: 'ui',
+              admin: {
+                disableListColumn: true,
+                components: { Field: '@/components/admin/QuoteReview#QuoteReview' },
+              },
+            },
             quoteItemsField(),
             {
               name: 'notes',

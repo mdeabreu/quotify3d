@@ -80,7 +80,7 @@ export const ModelPreviewer = ({
     let cancelled = false
     let dispose: (() => void) | undefined
 
-    void Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]).then(
+    const setup = Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]).then(
       ([THREE, { OrbitControls }]) => {
         if (cancelled) return
         const scene = new THREE.Scene()
@@ -145,6 +145,14 @@ export const ModelPreviewer = ({
         }
       },
     )
+
+    // WebGL may be unavailable, particularly on mobile or after a GPU context loss.
+    void setup.catch(() => {
+      if (!cancelled) {
+        setError(true)
+        setLoading(false)
+      }
+    })
 
     return () => {
       cancelled = true
@@ -282,7 +290,7 @@ export const ModelPreviewer = ({
         onSelect={(index) => void selectPlate(index)}
         plates={project?.plates ?? []}
       />
-      <div className="relative h-72 overflow-hidden bg-[#eef2f3] md:h-80 xl:h-96">
+      <div className="model-preview-viewport relative h-72 overflow-hidden bg-[#eef2f3] md:h-80 xl:h-96">
         <div className="absolute inset-0" ref={hostRef} />
         {error ? (
           // The fallback URL is admin-configurable and may not use a Next.js image host.
