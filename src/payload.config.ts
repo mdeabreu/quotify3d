@@ -27,6 +27,7 @@ import { Machines } from '@/collections/Machines'
 import { Media } from '@/collections/Media'
 import { Models } from '@/collections/Models'
 import { Pages } from '@/collections/Pages'
+import { Prints } from '@/collections/Prints'
 import { ProcessConfigs } from '@/collections/ProcessConfigs'
 import { Processes } from '@/collections/Processes'
 import { Quotes } from '@/collections/Quotes'
@@ -51,7 +52,7 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 const configCollections = [ProcessConfigs, MachineConfigs, FilamentConfigs]
 const catalogCollections = [Colours, Filaments, Machines, Processes]
-const productionCollections = [Models, Quotes, Gcodes]
+const productionCollections = [Models, Quotes, Prints, Gcodes]
 const operationsCollections = [Spools, Vendors]
 
 const isNextBuild = process.env.NEXT_PHASE === 'phase-production-build'
