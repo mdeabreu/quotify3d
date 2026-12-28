@@ -28,13 +28,13 @@ export const PlateNavigator = ({
   const position = hasMultiplePlates ? `Plate ${activeIndex + 1} of ${plates.length}` : ''
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b bg-background p-2 sm:flex sm:items-center">
+    <div className="model-preview-controls grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b bg-background p-2 sm:flex sm:items-center">
       {hasMultiplePlates ? (
         <>
           <p className="min-w-0 self-center truncate px-1 text-xs text-primary/60 sm:hidden">
             {position}
           </p>
-          <div className="col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:order-1 sm:flex-1">
+          <div className="model-preview-plates col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:order-1 sm:flex-1">
             <Button
               aria-label="Previous plate"
               disabled={activeIndex === 0}
@@ -56,12 +56,15 @@ export const PlateNavigator = ({
                 <SelectValue>
                   <span className="min-w-0 truncate sm:hidden">{activePlate.name}</span>
                   <span className="hidden min-w-0 flex-col items-start sm:flex">
-                    <span className="text-xs text-primary/60">{position}</span>
+                    <span className="text-xs text-primary/60">{position} </span>
                     <span className="w-full truncate text-left">{activePlate.name}</span>
                   </span>
                 </SelectValue>
               </SelectTrigger>
-              <SelectContent className="w-72 max-w-[calc(100vw-2rem)]" position="item-aligned">
+              <SelectContent
+                className="model-preview-choices w-72 max-w-[calc(100vw-2rem)]"
+                position="item-aligned"
+              >
                 {plates.map((plate, index) => (
                   <SelectItem
                     className="whitespace-normal"

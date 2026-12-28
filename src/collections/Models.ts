@@ -47,6 +47,14 @@ export const Models: CollectionConfig = {
   },
   fields: [
     {
+      name: 'modelPreview',
+      type: 'ui',
+      admin: {
+        components: { Field: '@/components/AdminModelPreview#ModelPreviewField' },
+        disableListColumn: true,
+      },
+    },
+    {
       name: 'originalFilename',
       type: 'text',
       admin: {
