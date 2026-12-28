@@ -307,4 +307,34 @@ describe('workshop prints', () => {
     })
     expect(payload.sendEmail).not.toHaveBeenCalled()
   })
+
+  it('saves edits with a quick action and rejects stale actions without overwriting changes', async () => {
+    const collection = 'prints' as const
+    const print = await payload.create({
+      collection,
+      data: { name: 'Test queue', status: 'planning', purpose: 'personal' },
+    })
+    const advance = (from: string, updatedAt: string) => {
+      const data = {
+        status: 'queued' as const,
+        notes: 'Keep these edits',
+        statusAction: { from, updatedAt },
+      }
+      return payload.update({ collection, id: print.id, data })
+    }
+    const queued = await advance(print.status, print.updatedAt)
+    expect(queued).toMatchObject({ status: 'queued', notes: 'Keep these edits' })
+    expect(queued).not.toHaveProperty('statusAction')
+    const changed = await payload.update({
+      collection,
+      id: print.id,
+      data: { status: 'cancelled', notes: 'Later edit' },
+    })
+    await expect(advance(print.status, changed.updatedAt)).rejects.toMatchObject({ status: 409 })
+    await expect(advance(changed.status, print.updatedAt)).rejects.toMatchObject({ status: 409 })
+    expect(await payload.findByID({ collection, id: print.id })).toMatchObject({
+      status: 'cancelled',
+      notes: 'Later edit',
+    })
+  })
 })
