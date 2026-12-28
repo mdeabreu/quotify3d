@@ -34,8 +34,15 @@ export const Models: CollectionConfig = {
     update: adminOrCustomerOwner,
   },
   admin: {
-    defaultColumns: ['originalFilename', 'filename', 'customer', 'customerEmail'],
-    group: 'Jobs',
+    defaultColumns: ['originalFilename', 'customer', 'customerEmail', 'createdAt'],
+    group: 'Workshop',
+    listSearchableFields: [
+      'originalFilename',
+      'filename',
+      'customerEmail',
+      'customer.name',
+      'customer.email',
+    ],
     useAsTitle: 'originalFilename',
   },
   fields: [
