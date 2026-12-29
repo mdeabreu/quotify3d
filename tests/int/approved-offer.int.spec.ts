@@ -146,11 +146,14 @@ describe('approved production files', () => {
         } as never),
       ).rejects.toThrow(/locked/)
     }
+    const approved = {
+      and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }],
+    }
     expect(req.payload.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }],
-        },
+        where: field === 'model'
+          ? { or: [approved, { preparedProject: { equals: id } }] }
+          : approved,
       }),
     )
   })

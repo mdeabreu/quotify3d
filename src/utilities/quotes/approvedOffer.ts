@@ -130,7 +130,7 @@ export const assertConsistentQuoteProducts = async ({
   }
 }
 
-const quoteTerms = (quote: Quote) =>
+export const quoteTerms = (quote: Quote) =>
   JSON.stringify([
     quote.status,
     quote.subtotal,
@@ -193,6 +193,9 @@ const protectReferencedAsset = async (
   field: 'model' | 'gcode',
   id: string | number,
 ) => {
+  const approved = {
+    and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }],
+  }
   const result = await req.payload.find({
     collection: 'quotes',
     req,
@@ -200,9 +203,11 @@ const protectReferencedAsset = async (
     overrideAccess: true,
     limit: 1,
     select: { status: true },
-    where: { and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }] },
+    where: field === 'model' ? { or: [approved, { preparedProject: { equals: id } }] } : approved,
   })
-  if (result.docs.length) throw frozen()
+  if (result.docs[0]?.status === 'approved') throw frozen()
+  if (result.docs.length)
+    throw new APIError('This project is linked to a quote. Upload a separate project.', 409)
   if (field === 'model' && (await isRetainedByPrint(req.payload, id, req))) {
     throw new APIError('This model is in use. Upload a separate file instead.', 409)
   }

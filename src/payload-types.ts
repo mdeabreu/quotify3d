@@ -1113,6 +1113,10 @@ export interface Quote {
   status: QuoteStatus;
   subtotal?: number | null;
   currency?: ('CAD' | 'USD') | null;
+  /**
+   * Choose one project for all plates. When uploading, select Prepared project (3MF) as the file kind.
+   */
+  preparedProject?: (number | null) | Model;
   items: {
     model: number | Model;
     quantity: number;
@@ -1224,7 +1228,15 @@ export interface Print {
   recipient?: string | null;
   sourceModels?: (number | Model)[] | null;
   /**
-   * When uploading, choose Prepared project (3MF) as the file kind.
+   * Check the purchased quantities and plate layout before printing.
+   */
+  layoutReviewRequired?: boolean | null;
+  /**
+   * Original quote layouts for reference. Save the actual project separately.
+   */
+  reviewedProjects?: (number | Model)[] | null;
+  /**
+   * Choose one project for all plates. When uploading, select Prepared project (3MF) as the file kind.
    */
   preparedProject?: (number | null) | Model;
   estimatedWeight?: number | null;
@@ -2459,6 +2471,7 @@ export interface QuotesSelect<T extends boolean = true> {
   status?: T;
   subtotal?: T;
   currency?: T;
+  preparedProject?: T;
   items?:
     | T
     | {
@@ -2503,6 +2516,8 @@ export interface PrintsSelect<T extends boolean = true> {
   purpose?: T;
   recipient?: T;
   sourceModels?: T;
+  layoutReviewRequired?: T;
+  reviewedProjects?: T;
   preparedProject?: T;
   estimatedWeight?: T;
   estimatedDuration?: T;

@@ -129,10 +129,15 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
     }
     const colour = (await payload.db.create({ collection: 'colours', data: { name: 'Red' } })).id
     const item = { ...selection, filamentSlots: [{ id: 'qslot', colour }], id: 'line', quantity: 1 }
+    const project = await payload.db.create({
+      collection: 'models',
+      data: { kind: 'prepared', originalFilename: 'prepared.3mf' },
+    })
     const quote = await payload.db.create({
       collection: 'quotes',
       data: {
         status: 'in-review',
+        preparedProject: project.id,
         customerEmail: 'guest@example.com',
         currency: 'CAD',
         items: [item],
@@ -147,6 +152,8 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
         filamentSlots: [{ id: 'slot', colour }],
         status: 'sliced',
         estimatedPrice: 500,
+        estimatedWeight: 2,
+        estimatedDuration: 15,
       },
     })
     await payload.db.updateOne({
@@ -225,6 +232,76 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
     )
     expect(confirmed.status).toBe(200)
     expect((await confirmed.json()).summary.total).toBe(50500)
+    const print = (await payload.find({ collection: 'prints', depth: 0 })).docs[0]
+    expect(print).toMatchObject({
+      status: 'queued',
+      purpose: 'customer',
+      layoutReviewRequired: true,
+      sourceModels: [selection.model],
+      reviewedProjects: [project.id],
+      preparedProject: null,
+      estimatedRetailValue: 50500,
+      estimatedWeight: 202,
+      estimatedDuration: 1515,
+      notes: expect.stringContaining('101 ×'),
+    })
+    const buy = async (lines: typeof items) => {
+      const authorized = await request({})
+      authorized.headers.set('cookie', name + '=' + value)
+      const next = await payload.create({
+        collection: 'carts',
+        req: authorized,
+        data: {
+          currency: 'CAD',
+          fulfillmentMethod: 'pickup',
+          pickupContact: cart.pickupContact,
+          items: lines,
+        },
+      })
+      const data = { cartID: next.id, secret: next.secret, customerEmail: 'guest@example.com' }
+      authorized.data = data
+      const intent = await initiate(authorized)
+      expect(intent.status).toBe(200)
+      const result = await confirm(
+        await request({ ...data, paymentIntentID: (await intent.json()).paymentIntentID }),
+      )
+      expect(result.status).toBe(200)
+      return (await payload.find({ collection: 'prints', depth: 0, sort: '-id', limit: 1 })).docs[0]
+    }
+    const exact = await buy([{ product: product.id, quantity: 1 }])
+    expect(exact).toMatchObject({
+      layoutReviewRequired: false,
+      preparedProject: project.id,
+      estimatedDuration: 15,
+    })
+    const shop = await payload.create({
+      collection: 'products',
+      context: { disableRevalidate: true },
+      data: {
+        title: 'Shop',
+        slug: 'shop-product',
+        _status: 'published',
+        inventory: 5,
+        priceInCADEnabled: true,
+        priceInCAD: 200,
+      },
+    })
+    const mixed = await buy([
+      { product: product.id, quantity: 1 },
+      { product: shop.id, quantity: 2 },
+    ])
+    expect(mixed).toMatchObject({
+      layoutReviewRequired: true,
+      reviewedProjects: [project.id],
+      preparedProject: null,
+      notes: expect.stringContaining('2 × Shop'),
+      estimatedWeight: null,
+      estimatedDuration: null,
+      estimatedRetailValue: 900,
+    })
+    await expect(payload.delete({ collection: 'models', id: project.id })).rejects.toMatchObject({
+      status: 409,
+    })
     expect(
       (await payload.findByID({ collection: 'products', id: product.id })).inventory,
     ).toBeNull()
@@ -423,6 +500,21 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
       where: { transactions: { equals: transaction.id } },
     })
     expect(orders.totalDocs).toBe(1)
+    const prints = await payload.find({
+      collection: 'prints',
+      where: { order: { equals: orders.docs[0].id } },
+      depth: 0,
+    })
+    expect(prints.totalDocs).toBe(1)
+    expect(prints.docs[0]).toMatchObject({
+      status: 'queued',
+      purpose: 'customer',
+      layoutReviewRequired: false,
+      estimatedRetailValue: rows * 1000,
+      recipient: 'Test Buyer',
+      estimatedWeight: null,
+      estimatedDuration: null,
+    })
     if (account) expect(orders.docs[0].customer).toMatchObject({ id: account.id })
     expect(orders.docs[0]).toMatchObject({
       fulfillmentMethod: 'pickup',
