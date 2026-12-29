@@ -2,6 +2,7 @@ import type { QuoteStatus } from '@/payload-types'
 
 const CUSTOMER_STATUS_LABELS: Record<QuoteStatus, string> = {
   approved: 'Approved',
+  gifted: 'Gift order',
   'in-review': 'In review',
   new: 'Draft',
   queued: 'Creating estimate',
@@ -48,7 +49,7 @@ export const getCustomerQuoteStatusLabel = (status: QuoteStatus, items: Estimate
 export const getQuoteListActionLabel = (status: QuoteStatus) => {
   if (status === 'new' || status === 'queued' || status === 'sliced') return 'Continue quote'
   if (status === 'approved') return 'View quote'
-  if (status === 'rejected') return 'View details'
+  if (status === 'rejected' || status === 'gifted') return 'View details'
   return 'View request'
 }
 
@@ -59,6 +60,7 @@ export const getQuoteEstimateDisplay = ({
   items: EstimateItem[]
   status: QuoteStatus
 }): QuoteEstimateDisplay => {
+  if (status === 'gifted') return { amount: 0, label: 'Total' }
   const pricedItems = items.filter((item) => typeof item.gcodePrice === 'number')
 
   if (pricedItems.length === 0) {

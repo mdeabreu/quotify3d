@@ -14,11 +14,21 @@ describe('customer quote presentation', () => {
     ['sliced', 'Estimate ready', 'Continue quote'],
     ['ready-for-review', 'Submitted', 'View request'],
     ['in-review', 'In review', 'View request'],
+    ['gifted', 'Gift order', 'View details'],
     ['approved', 'Approved', 'View quote'],
     ['rejected', 'Unable to quote', 'View details'],
   ])('presents %s as %s with the correct action', (status, label, action) => {
     expect(getCustomerQuoteStatusLabel(status)).toBe(label)
     expect(getQuoteListActionLabel(status)).toBe(action)
+  })
+
+  it('shows the amount owing for a gift instead of the original estimate', () => {
+    expect(
+      getQuoteEstimateDisplay({
+        items: [{ gcodePrice: 1300, quantity: 3 }],
+        status: 'gifted',
+      }),
+    ).toEqual({ amount: 0, label: 'Total' })
   })
 
   it('omits a zero amount while estimates are pending', () => {

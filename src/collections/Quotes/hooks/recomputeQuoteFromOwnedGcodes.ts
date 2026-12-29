@@ -187,13 +187,7 @@ const groupOwnedGcodesByItemID = (gcodes: Gcode[]) => {
   return grouped
 }
 
-const buildLinkedGcodeMap = ({
-  gcodes,
-  items,
-}: {
-  gcodes: Gcode[]
-  items: QuoteItem[]
-}) => {
+const buildLinkedGcodeMap = ({ gcodes, items }: { gcodes: Gcode[]; items: QuoteItem[] }) => {
   const gcodeByID = new Map(gcodes.map((gcode) => [gcode.id, gcode] as const))
   const linked = new Map<string, Gcode>()
 
@@ -349,7 +343,7 @@ export const recomputeQuoteFromOwnedGcodes = async ({
   reconcileOwnedGcodes,
   req,
 }: RecomputeOptions) => {
-  if (quote.status === 'approved') return false
+  if (quote.status === 'approved' || quote.status === 'gifted') return false
   const items = getQuoteItems(quote)
   if (items.length === 0) {
     return false

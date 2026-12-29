@@ -244,6 +244,15 @@ export const plugins: Plugin[] = [
         },
         fields: [
           ...defaultCollection.fields,
+          {
+            name: 'giftQuote',
+            type: 'relationship',
+            relationTo: 'quotes',
+            unique: true,
+            maxDepth: 0,
+            access: { create: () => false, update: () => false },
+            admin: { readOnly: true, position: 'sidebar', disableBulkEdit: true },
+          },
           ...fulfillmentFields({ includeLegacyShipping: true, readOnly: true }),
           printJoin('prints', 'order', 'Prints'),
           {

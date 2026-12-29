@@ -1,5 +1,6 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
 
+import { approveAsGift } from './Quotes/approveAsGift'
 import { preparedProjectField } from '@/fields/preparedProject'
 import { amountField, currencyField } from '@payloadcms/plugin-ecommerce'
 
@@ -31,6 +32,7 @@ export const adminNotesReadAccess: FieldAccess = ({ doc, req: { user } }) => {
 
 export const Quotes: CollectionConfig = {
   slug: 'quotes',
+  endpoints: [{ path: '/:id/gift', method: 'post', handler: approveAsGift }],
   labels: {
     plural: 'Quotes',
     singular: 'Quote',
@@ -89,6 +91,12 @@ export const Quotes: CollectionConfig = {
       type: 'select',
       defaultValue: 'new',
       interfaceName: 'QuoteStatus',
+      // Only the gift action should offer this transition.
+      filterOptions: ({ data, options }) =>
+        options.filter((option) => {
+          const value = typeof option === 'string' ? option : option.value
+          return data.status === 'gifted' ? value === 'gifted' : value !== 'gifted'
+        }),
       options: [
         { label: 'New', value: 'new' },
         { label: 'Queued', value: 'queued' },
@@ -96,6 +104,7 @@ export const Quotes: CollectionConfig = {
         { label: 'Ready for Review', value: 'ready-for-review' },
         { label: 'In Review', value: 'in-review' },
         { label: 'Approved', value: 'approved' },
+        { label: 'Gifted', value: 'gifted' },
         { label: 'Rejected', value: 'rejected' },
       ],
       required: true,

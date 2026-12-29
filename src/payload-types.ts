@@ -10,7 +10,15 @@
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "QuoteStatus".
  */
-export type QuoteStatus = 'new' | 'queued' | 'sliced' | 'ready-for-review' | 'in-review' | 'approved' | 'rejected';
+export type QuoteStatus =
+  | 'new'
+  | 'queued'
+  | 'sliced'
+  | 'ready-for-review'
+  | 'in-review'
+  | 'approved'
+  | 'gifted'
+  | 'rejected';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "OrderStatus".
@@ -359,6 +367,7 @@ export interface Order {
         }[]
       | null;
   };
+  giftQuote?: (number | null) | Quote;
   /**
    * Shipping is retained for orders created before pickup-only checkout.
    */
@@ -2981,6 +2990,7 @@ export interface OrdersSelect<T extends boolean = true> {
               id?: T;
             };
       };
+  giftQuote?: T;
   fulfillmentMethod?: T;
   pickupContact?:
     | T

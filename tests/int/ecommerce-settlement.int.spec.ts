@@ -38,6 +38,7 @@ vi.mock('stripe', () => ({
   },
 }))
 
+import { createReviewQuote } from './fixtures/reviewQuote'
 import { guestQuoteCookie } from '@/access/quoteProducts'
 import config from '@/payload.config'
 import { currenciesConfig } from '@/config/currencies'
@@ -107,60 +108,7 @@ describe('vendored ecommerce settlement with the website SQLite schema', () => {
   })
 
   it('keeps approved products private and charges the approved price per copy', async () => {
-    const selection = {
-      model: (
-        await payload.db.create({ collection: 'models', data: { originalFilename: 'cube.stl' } })
-      ).id,
-      machine: 0,
-      process: 0,
-      filament: 0,
-    }
-    for (const kind of ['machine', 'process', 'filament'] as const) {
-      const fixture = await payload.db.create({
-        collection: `${kind}-configs`,
-        data: { name: kind, config: {} },
-      })
-      selection[kind] = (
-        await payload.db.create({
-          collection: kind === 'process' ? 'processes' : `${kind}s`,
-          data: { name: kind, config: fixture.id },
-        })
-      ).id
-    }
-    const colour = (await payload.db.create({ collection: 'colours', data: { name: 'Red' } })).id
-    const item = { ...selection, filamentSlots: [{ id: 'qslot', colour }], id: 'line', quantity: 1 }
-    const project = await payload.db.create({
-      collection: 'models',
-      data: { kind: 'prepared', originalFilename: 'prepared.3mf' },
-    })
-    const quote = await payload.db.create({
-      collection: 'quotes',
-      data: {
-        status: 'in-review',
-        preparedProject: project.id,
-        customerEmail: 'guest@example.com',
-        currency: 'CAD',
-        items: [item],
-      },
-    })
-    const slice = await payload.db.create({
-      collection: 'gcodes',
-      data: {
-        ...selection,
-        quote: quote.id,
-        quoteItemID: item.id,
-        filamentSlots: [{ id: 'slot', colour }],
-        status: 'sliced',
-        estimatedPrice: 500,
-        estimatedWeight: 2,
-        estimatedDuration: 15,
-      },
-    })
-    await payload.db.updateOne({
-      collection: 'quotes',
-      id: quote.id,
-      data: { items: [{ ...item, gcode: slice.id }] },
-    })
+    const { selection, project, quote, slice } = await createReviewQuote(payload)
     const admin = (await payload.find({ collection: 'users' })).docs[0]
     await payload.update({
       collection: 'quotes',

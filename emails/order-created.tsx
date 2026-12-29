@@ -1,12 +1,14 @@
 import { ActionEmail } from './components/action-email'
 
 type OrderCreatedEmailProps = {
+  gift?: boolean
   orderID: number
   orderURL: string
   pickupLabel?: string
 }
 
 export default function OrderCreatedEmail({
+  gift = false,
   orderID,
   orderURL,
   pickupLabel,
@@ -14,7 +16,9 @@ export default function OrderCreatedEmail({
   return (
     <ActionEmail
       body={[
-        `Your order #${orderID} has been placed successfully.`,
+        gift
+          ? `Your order #${orderID} is a gift. There’s nothing to pay and no further action is needed.`
+          : `Your order #${orderID} has been placed successfully.`,
         ...(pickupLabel
           ? [`This order is for ${pickupLabel.toLowerCase()}. We will email you when it is ready.`]
           : []),
@@ -24,10 +28,14 @@ export default function OrderCreatedEmail({
         label: `View order #${orderID}`,
         url: orderURL,
       }}
-      eyebrow="Order placed"
+      eyebrow={gift ? 'Gift order' : 'Order placed'}
       footer="You received this email because this address is attached to a placed order."
-      headline="Your order has been placed"
-      preview={`Your order #${orderID} has been placed.`}
+      headline={gift ? 'Your gift order is confirmed' : 'Your order has been placed'}
+      preview={
+        gift
+          ? `Your gift order #${orderID} is confirmed. There’s nothing to pay.`
+          : `Your order #${orderID} has been placed.`
+      }
     />
   )
 }

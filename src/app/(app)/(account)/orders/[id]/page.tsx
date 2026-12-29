@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/utilities/formatDateTime'
 import { getMergedOpenGraph } from '@/utilities/mergeOpenGraph'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ChevronLeftIcon } from 'lucide-react'
 import { ProductItem } from '@/components/ProductItem'
 import { headers as getHeaders } from 'next/headers.js'
@@ -31,6 +31,9 @@ export default async function Order({ params, searchParams }: PageProps) {
 
   const { id } = await params
   const { email = '', accessToken = '' } = await searchParams
+
+  if (!user && !email && !accessToken)
+    redirect(`/login?redirect=${encodeURIComponent(`/orders/${id}`)}`)
 
   let order: Order | null = null
 
@@ -77,6 +80,7 @@ export default async function Order({ params, searchParams }: PageProps) {
       },
       select: {
         amount: true,
+        giftQuote: true,
         currency: true,
         items: true,
         customerEmail: true,
@@ -180,11 +184,26 @@ export default async function Order({ params, searchParams }: PageProps) {
           )}
         </div>
 
+        {order.giftQuote && (
+          <p className="rounded-md border bg-primary/5 p-4">
+            This order is a gift. There’s nothing to pay.
+          </p>
+        )}
+
         {order.items && (
           <div>
             <h2 className="font-mono text-primary/50 mb-4 uppercase text-sm">Items</h2>
             <ul className="flex flex-col gap-6">
               {order.items?.map((item, index) => {
+                if (order.giftQuote) {
+                  // Gift products are private and aren't storefront links.
+                  const title = typeof item.product === 'object' && item.product?.title
+                  return (
+                    <li key={item.id}>
+                      {item.quantity} × {title || `Model ${index + 1}`}
+                    </li>
+                  )
+                }
                 if (typeof item.product === 'string') {
                   return null
                 }

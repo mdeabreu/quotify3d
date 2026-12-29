@@ -155,12 +155,21 @@ export const guardApprovedQuote: CollectionBeforeChangeHook<Quote> = ({
   data,
   req,
 }) => {
+  if (
+    data.status === 'gifted' &&
+    originalDoc?.status !== 'gifted' &&
+    (!originalDoc || req.context.giftQuoteID !== originalDoc.id || !checkRole(['admin'], req.user))
+  )
+    throw new APIError('Use Approve as gift to create a complimentary order.', 403)
   if (data.status === 'approved' && !checkRole(['admin'], req.user))
     throw new APIError('Only an administrator can approve quotes.', 403)
-  if (data.status === 'approved' && (data.currency ?? originalDoc?.currency ?? 'CAD') !== 'CAD')
+  if (
+    (data.status === 'approved' || data.status === 'gifted') &&
+    (data.currency ?? originalDoc?.currency ?? 'CAD') !== 'CAD'
+  )
     throw inconsistent()
   if (
-    originalDoc?.status === 'approved' &&
+    (originalDoc?.status === 'approved' || originalDoc?.status === 'gifted') &&
     quoteTerms(originalDoc) !== quoteTerms({ ...originalDoc, ...data })
   )
     throw frozen()
@@ -175,7 +184,7 @@ export const guardApprovedQuoteDelete: CollectionBeforeDeleteHook = async ({ req
     depth: 0,
     overrideAccess: true,
   })
-  if (quote.status === 'approved') throw frozen()
+  if (quote.status === 'approved' || quote.status === 'gifted') throw frozen()
   const products = await req.payload.find({
     collection: 'products',
     req,
@@ -194,7 +203,7 @@ const protectReferencedAsset = async (
   id: string | number,
 ) => {
   const approved = {
-    and: [{ status: { equals: 'approved' } }, { [`items.${field}`]: { equals: id } }],
+    and: [{ status: { in: ['approved', 'gifted'] } }, { [`items.${field}`]: { equals: id } }],
   }
   const result = await req.payload.find({
     collection: 'quotes',
@@ -205,7 +214,7 @@ const protectReferencedAsset = async (
     select: { status: true },
     where: field === 'model' ? { or: [approved, { preparedProject: { equals: id } }] } : approved,
   })
-  if (result.docs[0]?.status === 'approved') throw frozen()
+  if (result.docs[0]?.status === 'approved' || result.docs[0]?.status === 'gifted') throw frozen()
   if (result.docs.length)
     throw new APIError('This project is linked to a quote. Upload a separate project.', 409)
   if (field === 'model' && (await isRetainedByPrint(req.payload, id, req))) {

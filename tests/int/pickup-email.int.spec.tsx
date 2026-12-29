@@ -5,6 +5,22 @@ import OrderCreatedEmail from '../../emails/order-created'
 import OrderReadyForPickupEmail from '../../emails/order-ready-for-pickup'
 
 describe('pickup order email copy', () => {
+  it('confirms a complimentary order without checkout and retains its private link', async () => {
+    const html = await render(
+      OrderCreatedEmail({
+        gift: true,
+        orderID: 456,
+        orderURL: 'https://example.com/orders/456?email=guest%40example.com&accessToken=secret',
+        pickupLabel: 'Local pickup',
+      }),
+    )
+    expect(html).toContain('Your gift order is confirmed')
+    expect(html).toContain('nothing to pay')
+    expect(html).toContain('when it is ready')
+    expect(html).toContain('accessToken=secret')
+    expect(html).not.toContain('checkout')
+  })
+
   it('uses the configured pickup label when an order is placed', async () => {
     const html = await render(
       OrderCreatedEmail({
