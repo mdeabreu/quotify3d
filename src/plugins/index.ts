@@ -11,6 +11,7 @@ import { customerOnlyFieldAccess } from '@/access/customerOnlyFieldAccess'
 import { isAdmin } from '@/access/isAdmin'
 import { isDocumentOwner } from '@/access/isDocumentOwner'
 import { publicAccess } from '@/access/publicAccess'
+import { queueOrderPrint } from '@/collections/Orders/hooks/queueOrderPrint'
 import { sendOrderCreatedAdminEmail } from '@/collections/Orders/hooks/sendOrderCreatedAdminEmail'
 import { sendOrderCreatedEmail } from '@/collections/Orders/hooks/sendOrderCreatedEmail'
 import { sendOrderFeedbackEmail } from '@/collections/Orders/hooks/sendOrderFeedbackEmail'
@@ -234,6 +235,7 @@ export const plugins: Plugin[] = [
           beforeChange: [...(defaultCollection.hooks?.beforeChange || []), prepareReadyForPickup],
           afterChange: [
             ...(defaultCollection.hooks?.afterChange || []),
+            queueOrderPrint,
             sendOrderCreatedEmail,
             sendOrderCreatedAdminEmail,
             sendOrderReadyForPickupEmail,

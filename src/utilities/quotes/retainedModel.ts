@@ -13,7 +13,13 @@ export const isRetainedByPrint = async (
     overrideAccess: true,
     limit: 1,
     select: { name: true },
-    where: { or: [{ sourceModels: { equals: id } }, { preparedProject: { equals: id } }] },
+    where: {
+      or: [
+        { sourceModels: { equals: id } },
+        { preparedProject: { equals: id } },
+        { reviewedProjects: { equals: id } },
+      ],
+    },
   })
   return totalDocs > 0
 }

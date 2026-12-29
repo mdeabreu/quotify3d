@@ -1,5 +1,6 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
 
+import { preparedProjectField } from '@/fields/preparedProject'
 import { amountField, currencyField } from '@payloadcms/plugin-ecommerce'
 
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
@@ -134,6 +135,7 @@ export const Quotes: CollectionConfig = {
                 components: { Field: '@/components/admin/QuoteReview#QuoteReview' },
               },
             },
+            preparedProjectField(),
             quoteItemsField(),
             {
               name: 'notes',

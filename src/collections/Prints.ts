@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { amountField } from '@payloadcms/plugin-ecommerce'
 
+import { preparedProjectField } from '@/fields/preparedProject'
 import { currenciesConfig } from '@/config/currencies'
 import { checkStatusAction } from '@/hooks/checkStatusAction'
 import { adminOnly } from '@/access/adminOnly'
@@ -103,12 +104,24 @@ export const Prints: CollectionConfig = {
       filterOptions: { kind: { not_equals: 'prepared' } },
     },
     {
-      name: 'preparedProject',
+      name: 'layoutReviewRequired',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { description: 'Check the purchased quantities and plate layout before printing.' },
+    },
+    {
+      name: 'reviewedProjects',
       type: 'relationship',
       relationTo: 'models',
+      hasMany: true,
       filterOptions: { kind: { equals: 'prepared' } },
-      admin: { description: 'When uploading, choose Prepared project (3MF) as the file kind.' },
+      admin: {
+        condition: (_, data) => Boolean(data.reviewedProjects?.length),
+        readOnly: true,
+        description: 'Original quote layouts for reference. Save the actual project separately.',
+      },
     },
+    preparedProjectField(),
     {
       type: 'row',
       fields: [

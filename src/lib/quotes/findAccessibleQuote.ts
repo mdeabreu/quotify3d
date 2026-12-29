@@ -25,6 +25,11 @@ export const findAccessibleQuote = async ({
     collection: 'quotes',
     user,
     overrideAccess: !Boolean(user),
+    // Guest token lookups bypass field access, including nested quote references.
+    ...(!user && {
+      select: { preparedProject: false },
+      populate: { quotes: { preparedProject: false } },
+    }),
     depth,
     limit: 1,
     where: {

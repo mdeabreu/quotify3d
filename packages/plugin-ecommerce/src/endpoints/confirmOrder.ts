@@ -515,6 +515,7 @@ const finalizeTransactionOrder = async ({
 
   const order = (await req.payload.create({
     collection: ordersSlug,
+    context: { settlementTransactionID: transactionID },
     data: {
       ...orderData,
       ...(hasHooks && transaction.summary ? { summary: transaction.summary } : {}),

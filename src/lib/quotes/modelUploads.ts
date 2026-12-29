@@ -88,7 +88,9 @@ export const deleteModelIfUnreferenced = async ({
         depth: 0,
         limit: 1,
         overrideAccess: true,
-        where: { 'items.model': { equals: modelID } },
+        where: {
+          or: [{ 'items.model': { equals: modelID } }, { preparedProject: { equals: modelID } }],
+        },
       }),
       payload.find({
         collection: 'gcodes',
