@@ -24,8 +24,8 @@ import { SlugField as SlugField_2b8867833a34864a02ddf429b0728a40 } from '@payloa
 import { PriceCell as PriceCell_e27bf7b8cc50640dcdd584767b8eac3c } from '@payloadcms/plugin-ecommerce/client'
 import { PriceInput as PriceInput_b91672ccd6e8b071c11142ab941fedfb } from '@payloadcms/plugin-ecommerce/rsc'
 import { ModelPreviewField as ModelPreviewField_03fa1e3c23a6df3197407e601e9b010f } from '@/components/AdminModelPreview'
-import { QuoteReview as QuoteReview_4cd6dc8237b0b0e820902cc6d7c3223e } from '@/components/admin/QuoteReview'
 import { NextStatus as NextStatus_559b2726d4b73d1f5fef6d8878069d68 } from '@/components/admin/NextStatus'
+import { QuoteReview as QuoteReview_4cd6dc8237b0b0e820902cc6d7c3223e } from '@/components/admin/QuoteReview'
 import { VariantOptionsSelector as VariantOptionsSelector_b91672ccd6e8b071c11142ab941fedfb } from '@payloadcms/plugin-ecommerce/rsc'
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { OrderEmailActions as OrderEmailActions_6bd1b970a313c774fab9d09464efcffe } from '@/components/admin/OrderEmailActions'
@@ -59,8 +59,8 @@ export const importMap = {
   "@payloadcms/plugin-ecommerce/client#PriceCell": PriceCell_e27bf7b8cc50640dcdd584767b8eac3c,
   "@payloadcms/plugin-ecommerce/rsc#PriceInput": PriceInput_b91672ccd6e8b071c11142ab941fedfb,
   "@/components/AdminModelPreview#ModelPreviewField": ModelPreviewField_03fa1e3c23a6df3197407e601e9b010f,
-  "@/components/admin/QuoteReview#QuoteReview": QuoteReview_4cd6dc8237b0b0e820902cc6d7c3223e,
   "@/components/admin/NextStatus#NextStatus": NextStatus_559b2726d4b73d1f5fef6d8878069d68,
+  "@/components/admin/QuoteReview#QuoteReview": QuoteReview_4cd6dc8237b0b0e820902cc6d7c3223e,
   "@payloadcms/plugin-ecommerce/rsc#VariantOptionsSelector": VariantOptionsSelector_b91672ccd6e8b071c11142ab941fedfb,
   "@payloadcms/richtext-lexical/client#HorizontalRuleFeatureClient": HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/admin/OrderEmailActions#OrderEmailActions": OrderEmailActions_6bd1b970a313c774fab9d09464efcffe,

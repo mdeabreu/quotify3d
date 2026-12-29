@@ -81,6 +81,51 @@ describe('complimentary quote orders', () => {
     return approveAsGift(req)
   }
 
+  it('starts review only from a current submission without approving it or notifying anyone', async () => {
+    const { quote, selection } = await createReviewQuote(payload)
+    await payload.db.updateOne({
+      collection: 'models',
+      id: selection.model,
+      data: { customer: customer.id },
+    })
+    const collection = 'quotes' as const
+    const id = quote.id
+    await payload.db.updateOne({
+      collection,
+      id,
+      data: { customer: customer.id, customerEmail: null, status: 'ready-for-review' },
+    })
+    const submitted = await payload.findByID({ collection, id, depth: 0 })
+    const data = {
+      status: 'in-review' as const,
+      statusAction: { from: submitted.status, updatedAt: submitted.updatedAt },
+      adminNotes: 'Check the supports',
+    }
+    const save = { collection, id, user: admin, overrideAccess: false, depth: 0 } as const
+    await expect(
+      payload.update({ ...save, user: customer, data: { status: 'in-review' } }),
+    ).rejects.toMatchObject({ status: 403 })
+    await expect(payload.update({ ...save, user: customer, data })).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(
+      payload.update({ ...save, data: { ...data, status: 'approved' } }),
+    ).rejects.toMatchObject({ status: 409 })
+    const stale = {
+      ...data,
+      statusAction: { ...data.statusAction, updatedAt: '2000-01-01T00:00:00.000Z' },
+    }
+    await expect(payload.update({ ...save, data: stale })).rejects.toMatchObject({ status: 409 })
+    const reviewing = await payload.update({ ...save, data: { ...data } })
+    expect(reviewing).toMatchObject({ status: 'in-review', adminNotes: data.adminNotes })
+    expect(reviewing).not.toHaveProperty('statusAction')
+    await expect(payload.update({ ...save, data })).rejects.toMatchObject({ status: 409 })
+    expect(
+      (await payload.count({ collection: 'products', where: { quote: { equals: id } } })).totalDocs,
+    ).toBe(0)
+    expect(payload.sendEmail).not.toHaveBeenCalled()
+  })
+
   it('requires an administrator, a submitted quote, current recipient and revision, and pickup contact', async () => {
     const { quote } = await createReviewQuote(payload)
     for (const user of [null, customer]) {
