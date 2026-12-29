@@ -5,6 +5,8 @@ import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
 import { FixedToolbarFeature, HeadingFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { CollectionBeforeValidateHook, Plugin } from 'payload'
 
+import { statusActionField } from '@/fields/statusAction'
+import { checkStatusAction } from '@/hooks/checkStatusAction'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { adminOrPublishedStatus } from '@/access/adminOrPublishedStatus'
 import { customerOnlyFieldAccess } from '@/access/customerOnlyFieldAccess'
@@ -232,6 +234,7 @@ export const plugins: Plugin[] = [
           ...defaultCollection.hooks,
           beforeValidate: [
             ...(defaultCollection.hooks?.beforeValidate || []),
+            checkStatusAction,
             snapshotTransactionFulfillment,
           ],
           beforeChange: [...(defaultCollection.hooks?.beforeChange || []), protectSendingOrder],
@@ -244,6 +247,7 @@ export const plugins: Plugin[] = [
         },
         fields: [
           ...defaultCollection.fields,
+          statusActionField('sidebar'),
           {
             name: 'giftQuote',
             type: 'relationship',

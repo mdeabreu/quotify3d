@@ -111,6 +111,63 @@ describe('explicit order emails', () => {
     return orderEmailEndpoint.handler(req)
   }
 
+  const collect = (order: Order, changes: Partial<Order> = {}, user = admin) => {
+    const data = {
+      status: 'completed' as const,
+      statusAction: { from: order.status, updatedAt: order.updatedAt },
+      ...changes,
+    }
+    return payload.update({ collection: 'orders', id: order.id, user, overrideAccess: false, data })
+  }
+
+  it('marks a ready pickup collected without retrying a failed pickup email or sending feedback', async () => {
+    const order = await createOrder()
+    sendEmail.mockRejectedValueOnce(new Error('SMTP unavailable'))
+    expect((await send(order, 'pickup')).status).toBe(502)
+    const ready = await reload(order.id)
+    expect(ready.readyForPickup).toBe(true)
+    await expect(collect(ready, {}, customer)).rejects.toMatchObject({ status: 403 })
+    await expect(collect(ready, { status: 'refunded' })).rejects.toMatchObject({ status: 409 })
+    await expect(collect(order)).rejects.toMatchObject({ status: 409 })
+    const completed = await collect(ready)
+    expect(completed).toMatchObject({
+      status: 'completed',
+      readyForPickupAt: ready.readyForPickupAt,
+      pickupInstructionsSnapshot: ready.pickupInstructionsSnapshot,
+    })
+    expect(completed).not.toHaveProperty('statusAction')
+    expect(completed.readyForPickupEmailSentAt).toBeFalsy()
+    await expect(collect(completed)).rejects.toMatchObject({ status: 409 })
+    expect(sendEmail).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    { status: 'processing', readyForPickup: false },
+    { status: 'processing', fulfillmentMethod: 'shipping', readyForPickup: true },
+    { status: 'cancelled', readyForPickup: true },
+    { status: 'refunded', readyForPickup: true },
+  ] as const)('checks saved pickup eligibility before collection for %o', async (state) => {
+    const order = await createOrder(state)
+    await expect(
+      collect(order, { readyForPickup: true, fulfillmentMethod: 'pickup' }),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(await reload(order.id)).toMatchObject(state)
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('keeps deliberate manual cancellation separate from the collection action', async () => {
+    const order = await createOrder()
+    const cancelled = await payload.update({
+      collection: 'orders',
+      id: order.id,
+      user: admin,
+      overrideAccess: false,
+      data: { status: 'cancelled' },
+    })
+    expect(cancelled.status).toBe('cancelled')
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
   it('requires the administrator, current recipient, order version and explicit send intent', async () => {
     const order = await createOrder()
     for (const user of [null, customer]) {

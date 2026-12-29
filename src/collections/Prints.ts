@@ -4,6 +4,7 @@ import { amountField } from '@payloadcms/plugin-ecommerce'
 
 import { preparedProjectField } from '@/fields/preparedProject'
 import { currenciesConfig } from '@/config/currencies'
+import { statusActionField } from '@/fields/statusAction'
 import { checkStatusAction } from '@/hooks/checkStatusAction'
 import { adminOnly } from '@/access/adminOnly'
 
@@ -46,25 +47,7 @@ export const Prints: CollectionConfig = {
         { label: 'Cancelled', value: 'cancelled' },
       ],
     },
-    {
-      name: 'statusAction',
-      type: 'ui',
-      admin: {
-        disableListColumn: true,
-        components: {
-          Field: {
-            path: '@/components/admin/NextStatus#NextStatus',
-            clientProps: {
-              actions: {
-                planning: { label: 'Queue print', next: 'queued' },
-                queued: { label: 'Start printing', next: 'printing' },
-                printing: { label: 'Mark completed', next: 'completed' },
-              },
-            },
-          },
-        },
-      },
-    },
+    statusActionField(),
     {
       name: 'order',
       hooks: { beforeDuplicate: [() => null] },

@@ -105,7 +105,12 @@ function SavedOrderEmails({ id, onAttempt }: { id: number | string; onAttempt: (
           })
           const result = await response.json()
           // A relationship drawer retains its own document revision across route refreshes.
-          if (result.updatedAt) setData({ ...data, updatedAt: result.updatedAt })
+          if (result.updatedAt)
+            setData({
+              ...data,
+              updatedAt: result.updatedAt,
+              ...(kind === 'pickup' ? { readyForPickup: true } : {}),
+            })
           if (response.ok) toast.success('Email sent.')
           else toast.error(result.message || 'Could not send the email.')
         } catch {

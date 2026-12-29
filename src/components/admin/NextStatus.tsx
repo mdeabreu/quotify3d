@@ -8,12 +8,10 @@ import {
   useFormModified,
 } from '@payloadcms/ui'
 
-type Props = {
-  actions: Record<string, { label: string; next: string }>
-}
+import { getStatusAction } from '@/utilities/statusAction'
 
-export function NextStatus({ actions }: Props) {
-  const { id, data, hasSavePermission } = useDocumentInfo()
+export function NextStatus() {
+  const { collectionSlug, id, data, hasSavePermission } = useDocumentInfo()
   const { submit } = useForm()
   const modified = useFormModified()
   const status = useFormFields(([fields]) => fields.status?.value)
@@ -26,21 +24,22 @@ export function NextStatus({ actions }: Props) {
   )
     return null
 
-  const action = actions[status]
+  const action = getStatusAction(collectionSlug, data)
   if (!action) return null
   return (
     <FormSubmit
       type="button"
       size="small"
       margin={false}
-      onClick={() =>
+      onClick={() => {
+        if (action.confirmation && !window.confirm(action.confirmation)) return
         void submit({
           overrides: {
             status: action.next,
             statusAction: { from: status, updatedAt: data.updatedAt },
           },
         })
-      }
+      }}
     >
       {modified ? `Save changes and ${action.label.toLowerCase()}` : action.label}
     </FormSubmit>

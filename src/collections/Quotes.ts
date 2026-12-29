@@ -4,6 +4,8 @@ import { approveAsGift } from './Quotes/approveAsGift'
 import { preparedProjectField } from '@/fields/preparedProject'
 import { amountField, currencyField } from '@payloadcms/plugin-ecommerce'
 
+import { statusActionField } from '@/fields/statusAction'
+import { checkStatusAction } from '@/hooks/checkStatusAction'
 import { adminOnlyFieldAccess } from '@/access/adminOnlyFieldAccess'
 import { adminOrCustomerOwner } from '@/access/adminOrCustomerOwner'
 import { publicAccess } from '@/access/publicAccess'
@@ -112,6 +114,7 @@ export const Quotes: CollectionConfig = {
         position: 'sidebar',
       },
     },
+    statusActionField('sidebar'),
     {
       type: 'row',
       admin: {
@@ -198,7 +201,7 @@ export const Quotes: CollectionConfig = {
   ],
   hooks: {
     beforeDelete: [guardApprovedQuoteDelete, deleteQuoteGcodes],
-    beforeValidate: [normalizeQuoteItemSpools, applyDefaultMachine],
+    beforeValidate: [checkStatusAction, normalizeQuoteItemSpools, applyDefaultMachine],
     beforeChange: [
       guardApprovedQuote,
       normalizeCustomerOrEmail,
