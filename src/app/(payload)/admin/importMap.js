@@ -28,6 +28,7 @@ import { QuoteReview as QuoteReview_4cd6dc8237b0b0e820902cc6d7c3223e } from '@/c
 import { NextStatus as NextStatus_559b2726d4b73d1f5fef6d8878069d68 } from '@/components/admin/NextStatus'
 import { VariantOptionsSelector as VariantOptionsSelector_b91672ccd6e8b071c11142ab941fedfb } from '@payloadcms/plugin-ecommerce/rsc'
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { OrderEmailActions as OrderEmailActions_6bd1b970a313c774fab9d09464efcffe } from '@/components/admin/OrderEmailActions'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -62,5 +63,6 @@ export const importMap = {
   "@/components/admin/NextStatus#NextStatus": NextStatus_559b2726d4b73d1f5fef6d8878069d68,
   "@payloadcms/plugin-ecommerce/rsc#VariantOptionsSelector": VariantOptionsSelector_b91672ccd6e8b071c11142ab941fedfb,
   "@payloadcms/richtext-lexical/client#HorizontalRuleFeatureClient": HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "@/components/admin/OrderEmailActions#OrderEmailActions": OrderEmailActions_6bd1b970a313c774fab9d09464efcffe,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

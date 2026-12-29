@@ -385,24 +385,14 @@ export interface Order {
     hasNextPage?: boolean;
     totalDocs?: number;
   };
-  /**
-   * Checking this sends pickup instructions to the customer and cannot be undone.
-   */
   readyForPickup?: boolean | null;
-  readyForPickupAt?: string | null;
-  /**
-   * If empty after the order is ready, saving the order retries the notification.
-   */
-  readyForPickupEmailSentAt?: string | null;
   pickupInstructionsSnapshot?: string | null;
-  /**
-   * Check and save to email the customer using the message and button in Fulfillment Settings.
-   */
   sendFeedbackEmail?: boolean | null;
-  /**
-   * If checked and this is empty, saving the order retries the email.
-   */
+  readyForPickupAt?: string | null;
+  readyForPickupEmailSentAt?: string | null;
+  readyForPickupEmailLastSentAt?: string | null;
   feedbackEmailSentAt?: string | null;
+  feedbackEmailLastSentAt?: string | null;
   feedbackEmailSendingAt?: string | null;
   accessToken?: string | null;
   updatedAt: string;
@@ -1227,6 +1217,10 @@ export interface Print {
   sourceURL?: string | null;
   status: 'planning' | 'queued' | 'printing' | 'completed' | 'cancelled';
   /**
+   * Completing a print is silent. Open the order to send pickup instructions.
+   */
+  order?: (number | null) | Order;
+  /**
    * Leave blank to use the current time.
    */
   completedAt?: string | null;
@@ -1255,7 +1249,6 @@ export interface Print {
    */
   estimatedRetailValue?: number | null;
   notes?: string | null;
-  order?: (number | null) | Order;
   updatedAt: string;
   createdAt: string;
 }
@@ -2521,6 +2514,7 @@ export interface PrintsSelect<T extends boolean = true> {
   name?: T;
   sourceURL?: T;
   status?: T;
+  order?: T;
   completedAt?: T;
   purpose?: T;
   recipient?: T;
@@ -2532,7 +2526,6 @@ export interface PrintsSelect<T extends boolean = true> {
   estimatedDuration?: T;
   estimatedRetailValue?: T;
   notes?: T;
-  order?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3001,11 +2994,13 @@ export interface OrdersSelect<T extends boolean = true> {
       };
   prints?: T;
   readyForPickup?: T;
-  readyForPickupAt?: T;
-  readyForPickupEmailSentAt?: T;
   pickupInstructionsSnapshot?: T;
   sendFeedbackEmail?: T;
+  readyForPickupAt?: T;
+  readyForPickupEmailSentAt?: T;
+  readyForPickupEmailLastSentAt?: T;
   feedbackEmailSentAt?: T;
+  feedbackEmailLastSentAt?: T;
   feedbackEmailSendingAt?: T;
   accessToken?: T;
   updatedAt?: T;
