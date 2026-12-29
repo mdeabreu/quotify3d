@@ -1,5 +1,5 @@
 import type { BeforeInitiatePaymentHook } from '@payloadcms/plugin-ecommerce/types'
-import type { CollectionBeforeChangeHook, CollectionBeforeValidateHook } from 'payload'
+import type { CollectionBeforeValidateHook } from 'payload'
 import { APIError } from 'payload'
 
 import type { Cart, Order, Transaction } from '@/payload-types'
@@ -167,56 +167,5 @@ export const snapshotTransactionFulfillment: CollectionBeforeValidateHook<Order>
     ...data,
     fulfillmentMethod: transaction.fulfillmentMethod || 'pickup',
     pickupContact: normalizePickupContact(transaction.pickupContact),
-  }
-}
-
-export const prepareReadyForPickup: CollectionBeforeChangeHook<Order> = async ({
-  data,
-  operation,
-  originalDoc,
-  req,
-}) => {
-  if (operation !== 'update' || !data) return data
-
-  const wasReady = Boolean(originalDoc?.readyForPickup)
-  const willBeReady = data.readyForPickup ?? originalDoc?.readyForPickup
-
-  if (wasReady && willBeReady === false) {
-    throw new APIError('An order cannot be moved out of ready-for-pickup state.', 400)
-  }
-
-  if (wasReady || !willBeReady) return data
-
-  const method = data.fulfillmentMethod ?? originalDoc?.fulfillmentMethod
-  const status = data.status ?? originalDoc?.status
-
-  if (method !== 'pickup') {
-    throw new APIError('Only pickup orders can be marked ready for pickup.', 400)
-  }
-
-  if (status !== 'processing') {
-    throw new APIError('Only processing orders can be marked ready for pickup.', 400)
-  }
-
-  const settings = await req.payload.findGlobal({
-    slug: 'fulfillmentSettings',
-    depth: 0,
-    overrideAccess: true,
-    req,
-  })
-  const instructions = clean(settings.pickupReadyInstructions)
-
-  if (!instructions) {
-    throw new APIError(
-      'Configure ready-for-pickup instructions before marking an order ready.',
-      400,
-    )
-  }
-
-  return {
-    ...data,
-    pickupInstructionsSnapshot: instructions,
-    readyForPickup: true,
-    readyForPickupAt: new Date().toISOString(),
   }
 }

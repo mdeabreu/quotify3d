@@ -66,6 +66,16 @@ export const Prints: CollectionConfig = {
       },
     },
     {
+      name: 'order',
+      hooks: { beforeDuplicate: [() => null] },
+      type: 'relationship',
+      relationTo: 'orders',
+      admin: {
+        allowCreate: false,
+        description: 'Completing a print is silent. Open the order to send pickup instructions.',
+      },
+    },
+    {
       name: 'completedAt',
       hooks: { beforeDuplicate: [() => null] },
       type: 'date',
@@ -154,13 +164,6 @@ export const Prints: CollectionConfig = {
       name: 'notes',
       type: 'textarea',
       hooks: { beforeDuplicate: [() => null] },
-    },
-    {
-      name: 'order',
-      hooks: { beforeDuplicate: [() => null] },
-      type: 'relationship',
-      relationTo: 'orders',
-      admin: { allowCreate: false },
     },
   ],
   hooks: {

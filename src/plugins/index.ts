@@ -14,8 +14,7 @@ import { publicAccess } from '@/access/publicAccess'
 import { queueOrderPrint } from '@/collections/Orders/hooks/queueOrderPrint'
 import { sendOrderCreatedAdminEmail } from '@/collections/Orders/hooks/sendOrderCreatedAdminEmail'
 import { sendOrderCreatedEmail } from '@/collections/Orders/hooks/sendOrderCreatedEmail'
-import { sendOrderFeedbackEmail } from '@/collections/Orders/hooks/sendOrderFeedbackEmail'
-import { sendOrderReadyForPickupEmail } from '@/collections/Orders/hooks/sendOrderReadyForPickupEmail'
+import { orderEmailEndpoint, protectSendingOrder } from '@/collections/Orders/orderEmailEndpoint'
 import { ProductsCollection } from '@/collections/Products'
 import { currenciesConfig } from '@/config/currencies'
 import { printJoin } from '@/fields/printJoin'
@@ -31,12 +30,14 @@ import { getServerSideURL } from '@/utilities/getURL'
 import { validateCartOffers, validatePaymentOffers } from '@/utilities/quotes/cartOffers'
 import { resolveBranding } from '@/utilities/branding'
 import {
-  prepareReadyForPickup,
   snapshotCartFulfillment,
   snapshotTransactionFulfillment,
   validatePickupPayment,
 } from '@/utilities/fulfillment'
 import { stripeAdapter } from '@payloadcms/plugin-ecommerce/payments/stripe'
+
+// Only explicit order actions should write delivery state.
+const emailStateAccess = { create: () => false, update: () => false }
 
 export const generateTitle: GenerateTitle<Product | Page> = async ({ doc, req }) => {
   const siteSettings = await req.payload.findGlobal({
@@ -226,20 +227,19 @@ export const plugins: Plugin[] = [
             'pickupContact.phone',
           ],
         },
+        endpoints: [...(defaultCollection.endpoints || []), orderEmailEndpoint],
         hooks: {
           ...defaultCollection.hooks,
           beforeValidate: [
             ...(defaultCollection.hooks?.beforeValidate || []),
             snapshotTransactionFulfillment,
           ],
-          beforeChange: [...(defaultCollection.hooks?.beforeChange || []), prepareReadyForPickup],
+          beforeChange: [...(defaultCollection.hooks?.beforeChange || []), protectSendingOrder],
           afterChange: [
             ...(defaultCollection.hooks?.afterChange || []),
             queueOrderPrint,
             sendOrderCreatedEmail,
             sendOrderCreatedAdminEmail,
-            sendOrderReadyForPickupEmail,
-            sendOrderFeedbackEmail,
           ],
         },
         fields: [
@@ -256,79 +256,51 @@ export const plugins: Plugin[] = [
           ...fulfillmentFields({ includeLegacyShipping: true, readOnly: true }),
           printJoin('prints', 'order', 'Prints'),
           {
+            name: 'orderEmailActions',
+            type: 'ui',
+            admin: {
+              position: 'sidebar',
+              disableListColumn: true,
+              components: { Field: '@/components/admin/OrderEmailActions#OrderEmailActions' },
+            },
+          },
+          {
             name: 'readyForPickup',
             type: 'checkbox',
-            admin: {
-              condition: (data) => data?.fulfillmentMethod === 'pickup',
-              description:
-                'Checking this sends pickup instructions to the customer and cannot be undone.',
-              position: 'sidebar',
-            },
+            access: emailStateAccess,
+            admin: { hidden: true },
             defaultValue: false,
             label: 'Ready for pickup',
           },
           {
-            name: 'readyForPickupAt',
-            type: 'date',
-            admin: {
-              position: 'sidebar',
-              readOnly: true,
-            },
-            label: 'Ready for pickup at',
-          },
-          {
-            name: 'readyForPickupEmailSentAt',
-            type: 'date',
-            admin: {
-              description:
-                'If empty after the order is ready, saving the order retries the notification.',
-              position: 'sidebar',
-              readOnly: true,
-            },
-            label: 'Pickup-ready email sent at',
-          },
-          {
             name: 'pickupInstructionsSnapshot',
             type: 'textarea',
+            access: emailStateAccess,
             admin: {
               readOnly: true,
+              condition: (data) => Boolean(data?.pickupInstructionsSnapshot),
             },
-            label: 'Pickup instructions sent to customer',
+            label: 'Saved pickup instructions',
           },
           {
             name: 'sendFeedbackEmail',
             type: 'checkbox',
-            admin: {
-              condition: (_data, siblingData) => !siblingData.feedbackEmailSentAt,
-              description:
-                'Check and save to email the customer using the message and button in Fulfillment Settings.',
-              position: 'sidebar',
-            },
-            label: 'Send feedback email',
-          },
-          {
-            name: 'feedbackEmailSentAt',
-            type: 'date',
-            access: {
-              create: () => false,
-              update: () => false,
-            },
-            admin: {
-              description: 'If checked and this is empty, saving the order retries the email.',
-              position: 'sidebar',
-              readOnly: true,
-            },
-            label: 'Feedback email sent at',
-          },
-          {
-            name: 'feedbackEmailSendingAt',
-            type: 'date',
-            access: {
-              create: () => false,
-              update: () => false,
-            },
+            access: emailStateAccess,
             admin: { hidden: true },
           },
+          ...[
+            'readyForPickupAt',
+            'readyForPickupEmailSentAt',
+            'readyForPickupEmailLastSentAt',
+            'feedbackEmailSentAt',
+            'feedbackEmailLastSentAt',
+            'feedbackEmailSendingAt',
+          ].map((name) => ({
+            name,
+            type: 'date' as const,
+            access: emailStateAccess,
+            admin: { hidden: true },
+          })),
           {
             name: 'accessToken',
             type: 'text',
