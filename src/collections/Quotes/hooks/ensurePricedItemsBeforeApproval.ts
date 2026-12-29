@@ -28,11 +28,11 @@ export const ensurePricedItemsBeforeApproval: CollectionBeforeChangeHook = async
   originalDoc,
   req,
 }) => {
-  if (!data || data.status !== 'approved') {
+  if (!data || (data.status !== 'approved' && data.status !== 'gifted')) {
     return data
   }
 
-  if (operation === 'update' && originalDoc?.status === 'approved') {
+  if (operation === 'update' && originalDoc?.status === data.status) {
     return data
   }
 

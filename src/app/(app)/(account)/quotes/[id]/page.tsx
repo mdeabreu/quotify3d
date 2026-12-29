@@ -47,6 +47,11 @@ const getReadOnlyQuoteMessage = (status: QuoteStatus) => {
         title: 'We are reviewing your quote.',
         body: 'Our team is checking the files, printability, and pricing now. We’ll email you when your quote is approved.',
       }
+    case 'gifted':
+      return {
+        title: 'Your prints are a gift.',
+        body: 'We’ve placed your order for the quantities below. There’s nothing to pay. Use the link in your confirmation email to view the order.',
+      }
     case 'approved':
       return {
         title: 'Your quote has been approved.',

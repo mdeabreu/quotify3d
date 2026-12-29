@@ -48,6 +48,9 @@ export const buildQuoteWorkspaceViewModel = async ({
   quote: Quote
   user: User | null
 }) => {
+  const approved = quote.status === 'approved'
+  const gifted = quote.status === 'gifted'
+  const reviewed = approved || gifted
   const activeQuery = {
     pagination: false,
     sort: 'name',
@@ -70,7 +73,7 @@ export const buildQuoteWorkspaceViewModel = async ({
       overrideAccess: true,
       ...activeQuery,
     }),
-    quote.items.length > 0
+    approved && quote.items.length > 0
       ? payload.find({
           collection: 'products',
           depth: 0,
@@ -84,7 +87,6 @@ export const buildQuoteWorkspaceViewModel = async ({
       : Promise.resolve(null),
   ])
 
-  const approved = quote.status === 'approved'
   const products = relatedProductsResult?.docs ?? []
   let offerUnavailable = false
   if (approved) {
@@ -118,7 +120,7 @@ export const buildQuoteWorkspaceViewModel = async ({
     quote.items.map(async (item, index) => {
       const analysis = await analyzeQuoteItemConfiguration({ item, payload })
       const hasLinkedEstimate =
-        (approved || analysis.complete) && numericRelationID(item.gcode) !== null
+        (reviewed || analysis.complete) && numericRelationID(item.gcode) !== null
       const itemID = item.id ?? `${quote.id}-${index}`
       const model = typeof item.model === 'object' ? item.model : null
       const modelQuery = new URLSearchParams()
@@ -142,19 +144,21 @@ export const buildQuoteWorkspaceViewModel = async ({
       })
 
       return {
-        configurationIssues: approved ? [] : analysis.issues,
-        configured: approved || analysis.complete,
+        configurationIssues: reviewed ? [] : analysis.issues,
+        configured: reviewed || analysis.complete,
         filamentId: String(numericRelationID(item.filament) ?? ''),
         filamentLabel:
           typeof item.filament === 'object' && item.filament?.name ? item.filament.name : '',
         filamentSlots,
         gcodeDuration:
           hasLinkedEstimate && typeof item.gcodeDuration === 'number' ? item.gcodeDuration : null,
-        gcodePrice: approved
-          ? (product?.priceInCAD ?? null)
-          : hasLinkedEstimate && typeof item.gcodePrice === 'number'
-            ? item.gcodePrice
-            : null,
+        gcodePrice: gifted
+          ? 0
+          : approved
+            ? (product?.priceInCAD ?? null)
+            : hasLinkedEstimate && typeof item.gcodePrice === 'number'
+              ? item.gcodePrice
+              : null,
         gcodeStatus:
           hasLinkedEstimate && typeof item.gcodeStatus === 'string' ? item.gcodeStatus : null,
         gcodeWeight:

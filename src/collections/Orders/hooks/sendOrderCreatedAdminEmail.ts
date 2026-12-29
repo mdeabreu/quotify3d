@@ -18,7 +18,7 @@ export const sendOrderCreatedAdminEmail: CollectionAfterChangeHook = async ({
   operation,
   req,
 }) => {
-  if (!doc || operation !== 'create') return doc
+  if (!doc || doc.giftQuote || operation !== 'create') return doc
 
   try {
     const adminRecipients = await resolveAdminRecipients({ req })

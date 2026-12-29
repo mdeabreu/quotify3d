@@ -17,6 +17,9 @@ importers:
       '@payloadcms/db-sqlite':
         specifier: 3.90.2
         version: 3.90.2(payload@3.90.2(graphql@16.13.2)(supports-color@7.2.0)(typescript@5.7.2))(supports-color@7.2.0)
+      '@payloadcms/drizzle':
+        specifier: 3.90.2
+        version: 3.90.2(@libsql/client@0.14.0)(payload@3.90.2(graphql@16.13.2)(supports-color@7.2.0)(typescript@5.7.2))
       '@payloadcms/email-nodemailer':
         specifier: 3.90.2
         version: 3.90.2(payload@3.90.2(graphql@16.13.2)(supports-color@7.2.0)(typescript@5.7.2))

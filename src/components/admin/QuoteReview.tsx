@@ -3,6 +3,7 @@
 import { useConfig, useDocumentInfo, usePayloadAPI } from '@payloadcms/ui'
 import { useState } from 'react'
 
+import { ApproveAsGift } from './ApproveAsGift'
 import { AdminModelPreview } from '@/components/AdminModelPreview'
 import { extractColourSwatches } from '@/lib/colourSwatches'
 import type { Product, Quote } from '@/payload-types'
@@ -24,8 +25,16 @@ function SavedReview({ id }: { id: number | string }) {
   const [{ data, isError, isLoading }] = usePayloadAPI(`${api}/quotes/${id}`, {
     initialParams: {
       depth: 1,
-      select: { items: true, status: true, currency: true },
+      select: {
+        items: true,
+        status: true,
+        currency: true,
+        updatedAt: true,
+        customer: true,
+        customerEmail: true,
+      },
       populate: {
+        users: { email: true },
         models: { filename: true, originalFilename: true },
         colours: { swatches: true },
         gcodes: { estimatedPrice: true, priceOverride: true },
@@ -47,6 +56,7 @@ function SavedReview({ id }: { id: number | string }) {
   const gcodeID = resolveRelationID(item.gcode)
   return (
     <section aria-label="Saved item review" style={{ marginBottom: '1.5rem' }}>
+      <ApproveAsGift quote={quote} />
       <label>
         Saved item
         <select
@@ -79,7 +89,7 @@ function SavedReview({ id }: { id: number | string }) {
           >
             Open G-code #{gcodeID} ↗
           </a>
-          {quote.status !== 'approved' && (
+          {quote.status !== 'approved' && quote.status !== 'gifted' && (
             <p>
               After editing G-code, save any changes here or reload the quote to see updated prices.
             </p>

@@ -171,7 +171,8 @@ export const createProductsOnApproval: CollectionAfterChangeHook = async ({
   if (!doc) return doc
 
   const movedToApproved =
-    doc.status === 'approved' && (operation === 'create' || previousDoc?.status !== 'approved')
+    (doc.status === 'approved' || doc.status === 'gifted') &&
+    (operation === 'create' || previousDoc?.status !== doc.status)
 
   if (!movedToApproved || !Array.isArray(doc.items) || doc.items.length === 0) {
     return doc

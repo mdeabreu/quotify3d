@@ -6,7 +6,11 @@ const { read, documentInfo } = vi.hoisted(() => ({
   read: vi.fn(),
   documentInfo: vi.fn(),
 }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({}) }))
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ user: null }),
+  useFormModified: () => false,
+  useFormProcessing: () => false,
   useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
   useDocumentInfo: documentInfo,
   usePayloadAPI: read,

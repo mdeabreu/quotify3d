@@ -73,6 +73,24 @@ describe('buildQuoteWorkspaceViewModel', () => {
     analyzeQuoteItemConfiguration.mockResolvedValue(analysis())
   })
 
+  it('shows only the agreed copies and no cart offers for gifts', async () => {
+    const result = await buildQuoteWorkspaceViewModel({
+      accessToken: '',
+      email: '',
+      payload,
+      quote: {
+        ...quote(quoteItem({ quantity: 3, gcodePrice: 1200 })),
+        status: 'gifted',
+      },
+      user: null,
+    })
+    expect(result.items[0]).toMatchObject({ quantity: 3, gcodePrice: 0, productID: undefined })
+    expect(result.addableItems).toEqual([])
+    expect(payload.find).not.toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'products' }),
+    )
+  })
+
   it('preserves a sliced estimate when the restricted G-code relationship is an ID', async () => {
     const item = await buildItem(
       quoteItem({

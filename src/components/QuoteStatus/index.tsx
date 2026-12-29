@@ -20,7 +20,7 @@ export const QuoteStatus: React.FC<Props> = ({ status, className, items }) => {
           'bg-primary/30': status === 'sliced',
           'bg-warning/30': status === 'ready-for-review',
           'bg-warning': status === 'in-review',
-          'bg-success': status === 'approved',
+          'bg-success': status === 'approved' || status === 'gifted',
           'bg-error/30': status === 'rejected',
         },
       )}

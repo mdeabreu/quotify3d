@@ -10,14 +10,16 @@ export const queueOrderPrint: CollectionAfterChangeHook<Order> = async ({
   operation,
   req,
 }) => {
+  const gift = Boolean(doc.giftQuote && resolveRelationID(doc.giftQuote) === context.giftQuoteID)
   if (
     operation !== 'create' ||
     doc.status !== 'processing' ||
     doc.fulfillmentMethod !== 'pickup' ||
-    !context.settlementTransactionID ||
-    !doc.transactions?.some(
-      (transaction) => resolveRelationID(transaction) === context.settlementTransactionID,
-    ) ||
+    (!gift &&
+      (!context.settlementTransactionID ||
+        !doc.transactions?.some(
+          (transaction) => resolveRelationID(transaction) === context.settlementTransactionID,
+        ))) ||
     !doc.items?.length
   )
     return doc
@@ -79,7 +81,7 @@ export const queueOrderPrint: CollectionAfterChangeHook<Order> = async ({
     data: {
       name: `Order #${doc.id}`,
       order: doc.id,
-      purpose: 'customer',
+      purpose: gift ? 'gift' : 'customer',
       status: 'queued',
       recipient:
         [contact?.firstName, contact?.lastName].filter(Boolean).join(' ') || doc.customerEmail,
