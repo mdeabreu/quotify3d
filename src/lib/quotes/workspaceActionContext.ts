@@ -9,7 +9,7 @@ import { isEditableQuoteStatus } from '@/lib/quotes/workspaceData'
 import type { Quote, User } from '@/payload-types'
 
 export const getQuoteActionContext = async (formData: FormData) => {
-  const payload = await getPayload({ config: configPromise })
+  const payload = await getPayload({ config: configPromise, cron: true })
   const { user } = await payload.auth({ headers: await getHeaders() })
   const quoteID = Number.parseInt(String(formData.get('quoteID') ?? ''), 10)
   const customerEmail = String(formData.get('email') ?? '')

@@ -41,7 +41,7 @@ import { SiteSettings } from '@/globals/SiteSettings'
 import { buildSlicerContextTask } from '@/jobs/tasks/buildSlicerContextTask'
 import { extractSlicerMetricsTask } from '@/jobs/tasks/extractSlicerMetricsTask'
 import { sliceModelTask } from '@/jobs/tasks/sliceModelTask'
-import { sliceGcodeWorkflow } from '@/jobs/workflows/sliceGcode'
+import { recoverInterruptedSlices, sliceGcodeWorkflow } from '@/jobs/workflows/sliceGcode'
 import { migrations } from '@/migrations'
 import { plugins } from './plugins'
 
@@ -208,9 +208,12 @@ export default buildConfig({
       defaultJobsCollection.admin.hidden = false
       return defaultJobsCollection
     },
+    shouldAutoRun: recoverInterruptedSlices,
     autoRun: [
       {
-        cron: '* * * * *',
+        // Payload prevents overlapping ticks. Bound simultaneous Orca processes per worker.
+        cron: '*/3 * * * * *',
+        limit: 2,
         queue: 'slicing',
       },
     ],
