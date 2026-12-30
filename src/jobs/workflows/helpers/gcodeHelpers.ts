@@ -6,6 +6,7 @@ import type { PayloadRequest } from 'payload'
 import { promisify } from 'util'
 
 import { extractColourSwatches } from '@/lib/colourSwatches'
+import { countPrintablePlates } from '@/lib/model/threeMfAnalysis'
 import { unzipModelArchive } from '@/lib/modelFilamentSlots'
 import { toMinorUnitAmount } from '@/utilities/currency'
 import { resolveRelationID } from '@/utilities/resolveRelationID'
@@ -20,10 +21,11 @@ const getOrcaBinary = () =>
   process.env.SLICER_BINARY_PATH ||
   (process.platform === 'darwin' ? MAC_ORCA_BINARY : CONTAINER_ORCA_BINARY)
 
-const FILAMENT_REGEX = /; filament used \[g\]\s*=\s*([^\r\n]+)/i
-const DURATION_LINE_REGEX = /; total estimated time:\s*([^\r\n]+)/i
-const DURATION_TOKEN_REGEX = /(\d+)\s*([hms])/gi
+const FILAMENT_REGEX = /; filament used \[g\][ \t]*=[ \t]*([^\r\n]+)/i
+const DURATION_LINE_REGEX = /; total estimated time:[ \t]*([^\r\n]+)/i
+const DURATION_TOKEN_REGEX = /(\d+)\s*([dhms])/gi
 const SLICER_ATTEMPT_OUTPUT_MAX_LENGTH = 2000
+const PATH_CONFLICT = /gcode path conflicts found between [^\r\n]+/i
 const WIPE_TOWER_COLLISION =
   /gcode path conflicts found between (?:WipeTower and [^\r\n]+|[^\r\n]+ and WipeTower[ \t]*$)/im
 const PRUSA_PAINT_ATTRIBUTE = /slic3rpe:mmu_segmentation(\s*=)/g
@@ -37,6 +39,7 @@ type SlicerAttempt = {
   label: string
   repairArgs: string[]
   processConfigPath?: string
+  note?: string
 }
 
 type FailedSlicerAttempt = {
@@ -49,11 +52,11 @@ type FailedSlicerAttempt = {
 const SLICER_ATTEMPTS: SlicerAttempt[] = [
   { label: 'as-uploaded', repairArgs: [] },
   { label: 'ensure-on-bed', repairArgs: ['--ensure-on-bed'] },
-  { label: 'arrange', repairArgs: ['--ensure-on-bed', '--arrange', '1'] },
+  { label: 'arrange', repairArgs: ['--ensure-on-bed', '--arrange', '1', '--allow-rotations'] },
   { label: 'orient', repairArgs: ['--ensure-on-bed', '--orient', '1'] },
   {
     label: 'full-auto-repair',
-    repairArgs: ['--ensure-on-bed', '--arrange', '1', '--orient', '1'],
+    repairArgs: ['--ensure-on-bed', '--arrange', '1', '--allow-rotations', '--orient', '1'],
   },
 ]
 
@@ -63,8 +66,13 @@ const isObject = (value: unknown): value is JSONObject => {
 
 const writeConfigFile = async (dir: string, filename: string, payload: JSONObject) => {
   await fs.mkdir(dir, { recursive: true })
+  // The importer already merged parent settings. Orca may lack the original preset.
   const fullPath = path.join(dir, filename)
-  await fs.writeFile(fullPath, JSON.stringify(payload, null, 2), 'utf-8')
+  await fs.writeFile(
+    fullPath,
+    JSON.stringify({ ...payload, inherits: undefined }, null, 2),
+    'utf-8',
+  )
   return fullPath
 }
 
@@ -152,15 +160,15 @@ const truncateSlicerOutput = (output?: string) => {
   return `${output.slice(0, SLICER_ATTEMPT_OUTPUT_MAX_LENGTH)}...`
 }
 
-const findWipeTowerCollision = async (output: string, outputDir: string, files: string[]) => {
-  const collision = output.match(WIPE_TOWER_COLLISION)?.[0]
+const findPathConflict = async (output: string, outputDir: string, files: string[]) => {
+  const collision = output.match(PATH_CONFLICT)?.[0]
   if (collision) return collision.trim()
 
   // Orca can write the conflicting object names only to its numbered log files.
   for (const file of files) {
     if (!/^\d+\.log$/.test(file)) continue
     const log = await fs.readFile(path.join(outputDir, file), 'utf-8')
-    const collision = log.match(WIPE_TOWER_COLLISION)?.[0]
+    const collision = log.match(PATH_CONFLICT)?.[0]
     if (collision) return collision.trim()
   }
 }
@@ -169,9 +177,16 @@ const formatSlicerCommand = (args: string[]) => {
   return [getOrcaBinary(), ...args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg))].join(' ')
 }
 
-const flattenModelSettings = (settingsXml: string) =>
+const normalizeModelSettings = (settingsXml: string, singleColour: boolean) =>
   settingsXml.replace(METADATA_TAG, (tag) => {
-    if (!EXTRUDER_KEY.test(tag)) return tag
+    // Per-object settings override even the process profile passed on the CLI.
+    if (
+      /\bkey\s*=\s*["'](?:support_type|support_style|enable_support|brim_type|enable_prime_tower)["']/.test(
+        tag,
+      )
+    )
+      return ''
+    if (!singleColour || !EXTRUDER_KEY.test(tag)) return tag
     return tag.replace(EXTRUDER_VALUE, 'value="1"')
   })
 
@@ -180,21 +195,21 @@ const prepareModelForOrcaCli = async (
   outputDir: string,
   singleColour: boolean,
 ) => {
-  if (path.extname(modelPath).toLowerCase() !== '.3mf') return modelPath
+  if (path.extname(modelPath).toLowerCase() !== '.3mf') return { modelPath, plateCount: 1 }
 
   const archive = unzipModelArchive(await fs.readFile(modelPath))
-  const isBambuProject = Boolean(archive[MODEL_SETTINGS])
+  const plateCount = countPrintablePlates(archive)
 
   // Orca's CLI already treats Prusa-painted projects as single colour unless their
   // paint attributes are translated for a multi-colour slice.
-  if (singleColour && !isBambuProject) return modelPath
+  if (singleColour && !archive[MODEL_SETTINGS]) return { modelPath, plateCount }
 
   let changed = false
 
   for (const [filename, contents] of Object.entries(archive)) {
-    if (filename === MODEL_SETTINGS && singleColour) {
+    if (filename === MODEL_SETTINGS) {
       const settingsXml = new TextDecoder().decode(contents)
-      const normalizedXml = flattenModelSettings(settingsXml)
+      const normalizedXml = normalizeModelSettings(settingsXml, singleColour)
       if (normalizedXml !== settingsXml) {
         archive[filename] = new Uint8Array(new TextEncoder().encode(normalizedXml))
         changed = true
@@ -214,11 +229,11 @@ const prepareModelForOrcaCli = async (
     changed = true
   }
 
-  if (!changed) return modelPath
+  if (!changed) return { modelPath, plateCount }
 
   const preparedPath = path.join(path.dirname(outputDir), 'slicer-model.3mf')
   await fs.writeFile(preparedPath, zipSync(archive))
-  return preparedPath
+  return { modelPath: preparedPath, plateCount }
 }
 
 const buildSlicerArgs = ({
@@ -301,32 +316,13 @@ export const resetGcodeSlicingResults = async ({
 }
 
 const parseDurationToSeconds = (raw: string): number | undefined => {
+  if (raw.replace(DURATION_TOKEN_REGEX, '').trim()) return undefined
+  const units: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 }
   let seconds = 0
-  let matched = false
-
-  for (const token of raw.matchAll(DURATION_TOKEN_REGEX)) {
-    const value = Number(token[1])
-    const unit = token[2].toLowerCase()
-
-    if (Number.isNaN(value)) continue
-    matched = true
-
-    if (unit === 'h') {
-      seconds += value * 3600
-      continue
-    }
-
-    if (unit === 'm') {
-      seconds += value * 60
-      continue
-    }
-
-    if (unit === 's') {
-      seconds += value
-    }
+  for (const [, value, unit] of raw.matchAll(DURATION_TOKEN_REGEX)) {
+    seconds += Number(value) * units[unit.toLowerCase()]
   }
-
-  return matched ? seconds : undefined
+  return seconds || undefined
 }
 
 const stripExecutableBlocks = (contents: string) => {
@@ -359,22 +355,13 @@ const stripExecutableBlocks = (contents: string) => {
 }
 
 const parseGcodeFile = (contents: string) => {
-  let filamentUsedGrams: number | undefined
-  const filamentMatch = contents.match(FILAMENT_REGEX)
-  if (filamentMatch?.[1]) {
-    const matches = filamentMatch[1].match(/-?\d+(?:\.\d+)?/g)
-    if (matches) {
-      const total = matches.reduce((sum, value) => {
-        const parsed = Number(value)
-        if (Number.isNaN(parsed)) return sum
-        return sum + parsed
-      }, 0)
-
-      if (!Number.isNaN(total)) {
-        filamentUsedGrams = total
-      }
-    }
-  }
+  const weights = contents
+    .match(FILAMENT_REGEX)?.[1]
+    .split(',')
+    .map((value) => value.trim())
+  const filamentUsedGrams = weights?.every((value) => /^\d+(?:\.\d+)?$/.test(value))
+    ? weights.reduce((sum, value) => sum + Number(value), 0)
+    : undefined
 
   let estimatedDuration: number | undefined
   const durationMatch = contents.match(DURATION_LINE_REGEX)
@@ -473,7 +460,13 @@ export const buildSlicerContext = async ({
       : await writeConfigFile(dir, 'filament.json', filamentConfig)
 
   const [processConfigPath, machineConfigPath] = await Promise.all([
-    writeConfigFile(dir, 'process.json', processConfig),
+    writeConfigFile(dir, 'process.json', {
+      ...processConfig,
+      enable_support: '1',
+      support_type: 'normal(auto)',
+      brim_type: 'auto_brim',
+      enable_prime_tower: filamentConfigPaths.length > 1 ? '1' : '0',
+    }),
     writeConfigFile(dir, 'machine.json', machineConfig),
   ])
 
@@ -499,9 +492,16 @@ export const sliceModel = async ({
 }) => {
   const failedAttempts: FailedSlicerAttempt[] = []
   const attempts = [...SLICER_ATTEMPTS]
-  let wipeTowerCollision: string | undefined
+  let retriedCollision = false
   const singleColour = !filamentConfigPath.includes(';')
-  const slicerModelPath = await prepareModelForOrcaCli(modelPath, outputDir, singleColour)
+  const { modelPath: slicerModelPath, plateCount } = await prepareModelForOrcaCli(
+    modelPath,
+    outputDir,
+    singleColour,
+  )
+  // Dense meshes can take longer even on a single plate.
+  const largeModel = (await fs.stat(modelPath)).size >= 50 * 1024 * 1024
+  const deadline = Date.now() + (plateCount > 1 || !singleColour || largeModel ? 180_000 : 60_000)
 
   for (const [index, attempt] of attempts.entries()) {
     console.info(`[sliceModel] Trying OrcaSlicer attempt: ${attempt.label}`)
@@ -519,16 +519,23 @@ export const sliceModel = async ({
     })
     const commandString = formatSlicerCommand(args)
 
+    const timeout = deadline - Date.now()
+    if (timeout <= 0) break
     let slicerOutput = ''
     let failureMessage: string | undefined
     try {
       const { stdout, stderr } = await execFileAsync(getOrcaBinary(), args, {
         cwd: outputDir,
+        timeout,
+        killSignal: 'SIGKILL',
         maxBuffer: 10 * 1024 * 1024,
       })
       slicerOutput = getSlicerOutput(stdout, stderr)
     } catch (error) {
       const err = error as Error & { stdout?: string | Buffer; stderr?: string | Buffer }
+      if ('killed' in err && err.killed)
+        throw new Error('OrcaSlicer exceeded the estimate time limit')
+      if ('code' in err && (err.code === 'ENOENT' || err.code === 'EACCES')) throw err
       failureMessage = err.message
       slicerOutput = getSlicerOutput(err.stdout, err.stderr)
     }
@@ -536,47 +543,60 @@ export const sliceModel = async ({
     const entries = await fs.readdir(outputDir, { withFileTypes: true })
     const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name)
     const gcodeFiles = files.filter((file) => file.toLowerCase().endsWith('.gcode'))
-    if (failureMessage !== undefined || gcodeFiles.length === 0) {
-      const collision = await findWipeTowerCollision(slicerOutput, outputDir, files)
+    const collision = await findPathConflict(slicerOutput, outputDir, files)
+    if (failureMessage !== undefined || collision || gcodeFiles.length < plateCount) {
       failedAttempts.push({
         label: attempt.label,
         commandString,
-        message: [failureMessage ?? 'Sliced G-code not found in output directory', collision]
+        message: [
+          failureMessage ??
+            (collision
+              ? 'Toolpath collision'
+              : `Expected at least ${plateCount} plates, received ${gcodeFiles.length}`),
+          collision,
+        ]
           .filter(Boolean)
           .join('\n'),
         output: truncateSlicerOutput(slicerOutput),
       })
       console.warn(`[sliceModel] OrcaSlicer attempt failed: ${attempt.label}`)
 
-      if (collision && !wipeTowerCollision) {
-        wipeTowerCollision = collision
+      if (/can not resolve preset|preset was not found/i.test(slicerOutput)) break
+      if (collision && !retriedCollision) {
+        retriedCollision = true
+        const tower = WIPE_TOWER_COLLISION.test(collision)
+        if (tower && !singleColour) continue
         const processConfig = JSON.parse(await fs.readFile(processConfigPath, 'utf-8'))
-        const retryConfigPath = await writeConfigFile(
-          path.dirname(outputDir),
-          'process-no-wipe-tower.json',
-          { ...processConfig, enable_prime_tower: '0' },
-        )
+        const setting = tower ? 'enable_prime_tower' : 'enable_support'
+        if (processConfig[setting] !== '1') continue
+
+        // Snug supports follow the model more closely on crowded plates.
+        const suffix = tower ? 'no-wipe-tower' : 'snug-supports'
         attempts.splice(index + 1, 0, {
-          label: `${attempt.label}-no-wipe-tower`,
+          label: `${attempt.label}-${suffix}`,
           repairArgs: attempt.repairArgs,
-          processConfigPath: retryConfigPath,
+          note: `${tower ? 'Wipe tower disabled' : 'Snug supports enabled'} after collision. ${collision}`,
+          processConfigPath: await writeConfigFile(
+            path.dirname(outputDir),
+            `process-${suffix}.json`,
+            tower
+              ? { ...processConfig, enable_prime_tower: '0' }
+              : { ...processConfig, support_style: 'snug' },
+          ),
         })
       }
       continue
     }
 
-    const slicedGcodePaths = gcodeFiles.map((file) => path.join(outputDir, file))
+    const slicedGcodePaths = gcodeFiles
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .map((file) => path.join(outputDir, file))
     console.info(
       `[sliceModel] OrcaSlicer attempt succeeded: ${attempt.label} (${slicedGcodePaths.length} file${slicedGcodePaths.length === 1 ? '' : 's'})`,
     )
 
     return {
-      slicerOutput: attempt.processConfigPath
-        ? getSlicerOutput(
-            `Wipe tower disabled after collision. ${wipeTowerCollision}`,
-            slicerOutput,
-          )
-        : slicerOutput,
+      slicerOutput: getSlicerOutput(attempt.note, slicerOutput),
       gcodePaths: slicedGcodePaths,
       commandString,
     }
@@ -593,6 +613,15 @@ export const parseGcodeOutputs = async (gcodePaths: string[]) => {
   for (const gcodePath of gcodePaths) {
     const contents = await fs.readFile(gcodePath, 'utf-8')
     const parsed = parseGcodeFile(contents)
+    if (
+      !parsed.filamentUsedGrams ||
+      !Number.isFinite(parsed.filamentUsedGrams) ||
+      parsed.filamentUsedGrams < 0 ||
+      !parsed.estimatedDuration ||
+      !Number.isFinite(parsed.estimatedDuration)
+    ) {
+      throw new Error(`Missing or invalid slicing metrics for ${path.basename(gcodePath)}`)
+    }
 
     plates.push({
       estimatedWeight: parsed.filamentUsedGrams,
@@ -601,19 +630,8 @@ export const parseGcodeOutputs = async (gcodePaths: string[]) => {
     })
   }
 
-  const totalEstimatedWeight = plates.reduce<number>((total, plate) => {
-    if (!plate || typeof plate.estimatedWeight !== 'number') {
-      return total
-    }
-    return total + plate.estimatedWeight
-  }, 0)
-
-  const totalEstimatedDuration = plates.reduce<number>((total, plate) => {
-    if (!plate || typeof plate.estimatedDuration !== 'number') {
-      return total
-    }
-    return total + plate.estimatedDuration
-  }, 0)
+  const totalEstimatedWeight = plates.reduce((sum, plate) => sum + plate.estimatedWeight, 0)
+  const totalEstimatedDuration = plates.reduce((sum, plate) => sum + plate.estimatedDuration, 0)
 
   return {
     plates,

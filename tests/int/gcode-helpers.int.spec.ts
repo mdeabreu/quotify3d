@@ -36,7 +36,11 @@ vi.mock('child_process', () => ({
   execFile: mockExecFile,
 }))
 
-import { buildSlicerContext, sliceModel } from '@/jobs/workflows/helpers/gcodeHelpers'
+import {
+  buildSlicerContext,
+  parseGcodeOutputs,
+  sliceModel,
+} from '@/jobs/workflows/helpers/gcodeHelpers'
 
 const tempDirs: string[] = []
 const originalSlicerBinaryPath = process.env.SLICER_BINARY_PATH
@@ -54,6 +58,8 @@ const restoreSlicerBinaryPath = () => {
 const createSlicePaths = async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'quotify3d-slice-model-'))
   tempDirs.push(tempDir)
+  await fs.writeFile(path.join(tempDir, 'model.stl'), '')
+  await fs.writeFile(path.join(tempDir, 'process.json'), '{}')
 
   return {
     tempDir,
@@ -148,7 +154,7 @@ describe('sliceModel', () => {
     await sliceModel(paths)
   })
 
-  it('flattens only model colour assignments for a single-colour Bambu project', async () => {
+  it('normalizes colour and support overrides without discarding project geometry', async () => {
     const paths = await createSlicePaths()
     paths.modelPath = path.join(paths.tempDir, 'painted.3mf')
     const projectSettings = '{"enable_prime_tower":"1"}'
@@ -156,7 +162,9 @@ describe('sliceModel', () => {
       paths.modelPath,
       zipSync({
         '3D/Objects/object.model': strToU8('<triangle v1="0" v2="1" v3="2" paint_color="1"/>'),
-        'Metadata/model_settings.config': strToU8('<metadata key="extruder" value="3"/>'),
+        'Metadata/model_settings.config': strToU8(
+          '<metadata key="extruder" value="3"/><metadata key="support_type" value="tree(auto)"/>',
+        ),
         'Metadata/project_settings.config': strToU8(projectSettings),
       }),
     )
@@ -170,6 +178,7 @@ describe('sliceModel', () => {
         expect(strFromU8(archive['Metadata/model_settings.config'])).toContain(
           'key="extruder" value="1"',
         )
+        expect(strFromU8(archive['Metadata/model_settings.config'])).not.toContain('support_type')
         expect(strFromU8(archive['Metadata/project_settings.config'])).toBe(projectSettings)
 
         writeGcodeForArgs(args)
@@ -178,6 +187,96 @@ describe('sliceModel', () => {
     )
 
     await sliceModel(paths)
+  })
+
+  it('requires every printable plate but skips disabled instances and empty plates', async () => {
+    const paths = await createSlicePaths()
+    paths.modelPath = path.join(paths.tempDir, 'project.3mf')
+    const plate = (id: number) =>
+      `<plate><model_instance><metadata key="object_id" value="4"/><metadata key="instance_id" value="${id}"/></model_instance></plate>`
+    await fs.writeFile(
+      paths.modelPath,
+      zipSync({
+        '3D/3dmodel.model': strToU8(
+          '<build><item objectid="4"/><item objectid="4" printable="0"/><item objectid="4"/></build>',
+        ),
+        'Metadata/model_settings.config': strToU8(
+          plate(0) + plate(1) + plate(2) + '<plate></plate>',
+        ),
+      }),
+    )
+    mockExecFile.mockImplementation((_binary, args, _options, callback) => {
+      writeGcodeForArgs(args, 'plate_1.gcode')
+      if (args.includes('--ensure-on-bed')) writeGcodeForArgs(args, 'plate_3.gcode')
+      callback(null)
+    })
+    expect((await sliceModel(paths)).gcodePaths).toHaveLength(2)
+    expect(mockExecFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('never drops the wipe tower for multiple colours', async () => {
+    const paths = await createSlicePaths()
+    paths.filamentConfigPath += ';second.json'
+    await fs.writeFile(paths.processConfigPath, '{"enable_prime_tower":"1"}')
+    mockExecFile.mockImplementation((_binary, args, _options, callback) => {
+      writeGcodeForArgs(args)
+      callback(
+        null,
+        args.includes('--arrange') ? '' : 'gcode path conflicts found between WipeTower and Part',
+      )
+    })
+    const result = await sliceModel(paths)
+    expect(result.commandString).toContain('--allow-rotations')
+    expect(
+      mockExecFile.mock.calls.every(([, args]) => args.includes(paths.processConfigPath)),
+    ).toBe(true)
+  })
+
+  it('keeps supports enabled and switches to snug when toolpaths conflict', async () => {
+    const paths = await createSlicePaths()
+    await fs.writeFile(paths.processConfigPath, '{"enable_support":"1"}')
+    mockExecFile.mockImplementation((_binary, args, _options, callback) => {
+      writeGcodeForArgs(args)
+      callback(
+        null,
+        args.some((arg: string) => arg.endsWith('process-snug-supports.json'))
+          ? ''
+          : 'gcode path conflicts found between A and B',
+      )
+    })
+    expect((await sliceModel(paths)).commandString).toContain('process-snug-supports.json')
+    expect(
+      JSON.parse(await fs.readFile(path.join(paths.tempDir, 'process-snug-supports.json'), 'utf8')),
+    ).toEqual({ enable_support: '1', support_style: 'snug' })
+  })
+
+  it('stops retrying after a timeout', async () => {
+    const paths = await createSlicePaths()
+    mockExecFile.mockImplementation((_binary, _args, options, callback) => {
+      expect(options.timeout).toBeGreaterThan(0)
+      expect(options.timeout).toBeLessThanOrEqual(60000)
+      callback(Object.assign(new Error('timeout'), { killed: true }))
+    })
+    await expect(sliceModel(paths)).rejects.toThrow('time limit')
+    expect(mockExecFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts days and rejects partial or missing plate metrics', async () => {
+    const { modelPath } = await createSlicePaths()
+    const time = '; total estimated time: 1d 1h 2m 3s'
+    await fs.writeFile(modelPath, time + '\n; filament used [g] = 0.00, 1.50')
+    expect(await parseGcodeOutputs([modelPath])).toMatchObject({
+      totalEstimatedDuration: 90123,
+      totalEstimatedWeight: 1.5,
+    })
+    for (const data of [
+      time,
+      time + '\n; filament used [g] = 1.50, N/A',
+      '; filament used [g] = 1',
+    ]) {
+      await fs.writeFile(modelPath, data)
+      await expect(parseGcodeOutputs([modelPath])).rejects.toThrow('metrics')
+    }
   })
 
   it('returns the baseline command and output when the uploaded model slices successfully', async () => {
@@ -411,7 +510,8 @@ describe('buildSlicerContext', () => {
           },
         }
       }
-      if (collection === 'process-configs') return { id, config: { name: 'Process' } }
+      if (collection === 'process-configs')
+        return { id, config: { name: 'Process', inherits: 'parent' } }
       if (collection === 'machine-configs') return { id, config: { name: 'Machine' } }
       if (collection === 'colours' && id === 10) {
         return { id, swatches: [{ hexcode: '#de4343' }] }
@@ -434,6 +534,13 @@ describe('buildSlicerContext', () => {
 
     const filamentConfigPaths = context.filamentConfigPath.split(';')
     expect(filamentConfigPaths).toHaveLength(2)
+    expect(JSON.parse(await fs.readFile(context.processConfigPath, 'utf8'))).toEqual({
+      name: 'Process',
+      enable_support: '1',
+      support_type: 'normal(auto)',
+      brim_type: 'auto_brim',
+      enable_prime_tower: '1',
+    })
 
     const firstConfig = JSON.parse(await fs.readFile(filamentConfigPaths[0], 'utf-8'))
     const secondConfig = JSON.parse(await fs.readFile(filamentConfigPaths[1], 'utf-8'))
@@ -467,7 +574,8 @@ describe('buildSlicerContext', () => {
       if (collection === 'processes') return { id, config: 102 }
       if (collection === 'machines') return { id, config: 103 }
       if (collection === 'filament-configs') return { id, config: { name: 'Generic PLA' } }
-      if (collection === 'process-configs') return { id, config: { name: 'Process' } }
+      if (collection === 'process-configs')
+        return { id, config: { name: 'Process', inherits: 'parent' } }
       if (collection === 'machine-configs') return { id, config: { name: 'Machine' } }
       if (collection === 'colours') {
         return { id, swatches: [{ hexcode: '#de4343' }] }
