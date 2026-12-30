@@ -57,8 +57,8 @@ RUN \
 FROM base AS runner
 WORKDIR /app
 
-ARG ORCASLICER_VERSION=v2.4.1
-ARG ORCASLICER_SHA256=7aff29a0ac6bb906f11c069eefe83459781c3364bac20ba9529eb9937a231402
+ARG ORCASLICER_VERSION=v2.5.5
+ARG ORCASLICER_SHA256=9b54233d2d9bea7f670a5a80db4b4c27c8368e9f07950832caf476ea811586d6
 ARG TARGETARCH
 
 ENV NODE_ENV=production
@@ -139,14 +139,24 @@ CMD ["node", "server.js"]
 
 FROM runner AS importer
 
-ENV ORCASLICER_PROFILES_DIR=/opt/orcaslicer/resources/profiles
+# OrcaSlicer 2.5.5 ships compiled .opc bundles. Use the matching release's JSON
+# manifests and inheritance trees for import only. Update these pins with the AppImage.
+ARG ORCASLICER_SOURCE_COMMIT=3c88cf761ea11187b6b7fb48b2e0dd85ddf8a49a
+ARG ORCASLICER_SOURCE_SHA256=8c0c649bae39cabcba78e89a1b639043bcd1f4b70e363eb17ce3724ef1a5602c
+ENV ORCASLICER_PROFILES_DIR=/opt/orca-profiles
+RUN curl -fsSL --retry 3 "https://codeload.github.com/OrcaSlicer/OrcaSlicer/tar.gz/${ORCASLICER_SOURCE_COMMIT}" -o /tmp/orca.tar.gz && \
+  echo "${ORCASLICER_SOURCE_SHA256}  /tmp/orca.tar.gz" | sha256sum -c - && \
+  mkdir -p "${ORCASLICER_PROFILES_DIR}" && \
+  tar -xzf /tmp/orca.tar.gz -C "${ORCASLICER_PROFILES_DIR}" --strip-components=3 --wildcards '*/resources/profiles/*.json' && \
+  test -s "${ORCASLICER_PROFILES_DIR}/BBL.json" && \
+  rm /tmp/orca.tar.gz
+
 ENV COREPACK_HOME=/app/.cache/node/corepack
 
 RUN mkdir -p "${COREPACK_HOME}" && \
   corepack enable pnpm && \
   chown nextjs:nodejs /app && \
-  chown -R nextjs:nodejs /app/.cache && \
-  test -d "${ORCASLICER_PROFILES_DIR}"
+  chown -R nextjs:nodejs /app/.cache
 
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml /app/tsconfig.json ./
