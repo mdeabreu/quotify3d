@@ -72,7 +72,7 @@ const getReadOnlyQuoteMessage = (status: QuoteStatus) => {
 
 export default async function QuotePage({ params, searchParams }: PageProps) {
   const headers = await getHeaders()
-  const payload = await getPayload({ config: configPromise })
+  const payload = await getPayload({ config: configPromise, cron: true })
   const { user } = await payload.auth({ headers })
 
   const { id } = await params

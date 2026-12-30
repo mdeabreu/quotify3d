@@ -37,7 +37,6 @@ services:
     environment:
       DATABASE_URL: file:./data/ecommerce.db
       NODE_ENV: production
-      ORCASLICER_PROFILES_DIR: /opt/orcaslicer/resources/profiles
     profiles:
       - tools
     stdin_open: true

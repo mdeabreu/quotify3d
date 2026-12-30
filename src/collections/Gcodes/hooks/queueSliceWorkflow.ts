@@ -19,17 +19,24 @@ export const queueSliceWorkflow: CollectionAfterChangeHook = async ({
   }
 
   try {
-    const job = await req.payload.jobs.queue({
+    // Let the bounded worker pick this up after the surrounding transaction commits.
+    await req.payload.jobs.queue({
+      req,
       workflow: 'sliceGcode',
       input: {
         gcodeId: doc.id,
       },
       queue: 'slicing',
     })
-
-    req.payload.jobs.runByID({ id: job.id })
   } catch (error) {
     req.payload.logger.error({ error }, 'Failed to queue slicing workflow')
+    return req.payload.update({
+      collection: 'gcodes',
+      id: doc.id,
+      req,
+      depth: 0,
+      data: { status: 'failed', error: 'Could not queue the estimate for slicing.' },
+    })
   }
 
   return doc

@@ -58,3 +58,12 @@ it('does not substitute a zero amount for a sliced line missing its price', () =
   expect(within(dialog).getByText('Manual pricing')).toBeTruthy()
   expect(dialog.textContent).not.toContain('0.00')
 })
+
+it('announces slicing progress and removes it once manual pricing is available', () => {
+  const { rerender } = render(
+    <EstimateSummary item={{ ...model, gcodeStatus: 'slicing' }} slicingDirty={false} />,
+  )
+  expect(screen.getByRole('status').textContent).toContain('Slicing your model')
+  rerender(<EstimateSummary item={model} slicingDirty={false} />)
+  expect(screen.queryByRole('status')).toBeNull()
+})

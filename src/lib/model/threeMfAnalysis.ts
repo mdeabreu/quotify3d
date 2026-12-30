@@ -29,6 +29,43 @@ const readAttributes = (source: string) => {
   return attributes
 }
 
+// Bambu projects link plates to build items by object ID and zero-based instance.
+export const countPrintablePlates = (files: ThreeMfFiles) => {
+  const settings = decoder.decode(files[MODEL_SETTINGS])
+  if (!settings.includes('<plate')) return 1
+
+  const instances = new Map<string, boolean[]>()
+  for (const item of decoder.decode(files[ROOT_MODEL]).matchAll(/<item\b([^>]*)>/g)) {
+    const attrs = readAttributes(item[1])
+    const id = attrs.get('objectid')
+    if (!id) continue
+    const list = instances.get(id) ?? []
+    list.push(!['0', 'false'].includes(attrs.get('printable') ?? '1'))
+    instances.set(id, list)
+  }
+
+  let count = 0
+  for (const plate of settings.matchAll(/<plate\b[^>]*>([\s\S]*?)<\/plate>/g)) {
+    for (const instance of plate[1].matchAll(
+      /<model_instance\b[^>]*>([\s\S]*?)<\/model_instance>/g,
+    )) {
+      const fields = new Map<string, string>()
+      for (const tag of instance[1].matchAll(/<metadata\b([^>]*)>/g)) {
+        const attrs = readAttributes(tag[1])
+        fields.set(attrs.get('key') ?? '', attrs.get('value') ?? '')
+      }
+      // Unknown references are included so a partial slice cannot silently lower the price.
+      if (
+        instances.get(fields.get('object_id') ?? '')?.[Number(fields.get('instance_id'))] !== false
+      ) {
+        count++
+        break
+      }
+    }
+  }
+  return Math.max(count, 1)
+}
+
 const parseExtruderSlot = (source: string): number | undefined => {
   for (const metadata of source.matchAll(/<metadata\b([^>]*)\/?\s*>/g)) {
     const attributes = readAttributes(metadata[1])
@@ -43,10 +80,7 @@ const parseExtruderSlot = (source: string): number | undefined => {
 
 export const get3MFFilamentSlotCount = (settings: JSONObject | undefined): number => {
   if (!settings) return 1
-  return Math.max(
-    1,
-    ...SLOT_FIELDS.map((field) => normalizeStringArray(settings[field]).length),
-  )
+  return Math.max(1, ...SLOT_FIELDS.map((field) => normalizeStringArray(settings[field]).length))
 }
 
 export const read3MFProjectSettings = (files: ThreeMfFiles): JSONObject | undefined => {
